@@ -6,19 +6,23 @@ Apache License, Version 2.0 (see LICENSE-APACHE), at your option.
 
 Subject to 3 Leaps OSS policies: https://github.com/3leaps/oss-policies
 
+The upstream Ed25519 test vectors in corpus/upstream/ed25519/ include
+third-party material. Their upstream license texts are in
+corpus/upstream/ed25519/LICENSE-WYCHEPROOF.txt and
+corpus/upstream/ed25519/LICENSE-ED25519CONSENSUS.txt.
+
 ## Project Name Notice
 
-"cofferpresser" is a project name of 3 Leaps, LLC, used to identify this
-software. "3 Leaps®" is a registered trademark of 3 Leaps, LLC, a North Carolina
-LLC.
+"cofferpresser" is a project name of 3 Leaps, LLC, used to identify this software.
+"3 Leaps®" is a registered trademark of 3 Leaps, LLC, a North Carolina LLC.
 
 While code and documentation are open under the MIT or Apache-2.0 License,
-usage of the "cofferpresser" project name is reserved for official
-implementations to prevent confusion and benefit the ecosystem. Use of this
-name in derivative works does not imply endorsement by 3 Leaps, LLC.
+usage of the "cofferpresser" project name is reserved for official implementations
+to prevent confusion and benefit the ecosystem. Use of this name in derivative
+works does not imply endorsement by 3 Leaps, LLC.
 
 For the benefit of the community, please rename your project folder and
-configurations to avoid using "3leaps" or "cofferpresser" in derivative works
-that are not official 3 Leaps projects.
+configurations to avoid using "3leaps" or "cofferpresser" in derivative works that
+are not official 3 Leaps projects.
 
 For questions regarding project name usage, contact hello@3leaps.net.
