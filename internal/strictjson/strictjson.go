@@ -7,12 +7,39 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/3leaps/cofferpresser/internal/model"
 )
+
+const (
+	MaxDocumentBytes = 4 * 1024 * 1024  // 4 MiB max single JSON document
+	MaxStreamBytes   = 32 * 1024 * 1024 // 32 MiB max NDJSON stream file
+	MaxNestingDepth  = 16               // Maximum object/array nesting depth
+)
+
+// ReadBoundedFile reads path up to maxBytes, failing closed before allocating unbounded memory on oversized files.
+func ReadBoundedFile(path string, maxBytes int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, serr := f.Stat(); serr == nil && info.Mode().IsRegular() && info.Size() > maxBytes {
+		return nil, fmt.Errorf("file %q size %d exceeds %d byte ceiling", path, info.Size(), maxBytes)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("file %q exceeds %d byte ceiling", path, maxBytes)
+	}
+	return data, nil
+}
 
 // IsSHA256Prefixed reports whether s matches ^sha256:[0-9a-f]{64}$.
 func IsSHA256Prefixed(s string) bool {
@@ -29,10 +56,14 @@ func IsSHA256Prefixed(s string) bool {
 }
 
 // ParseExactObject parses data into an exact case-sensitive JSON object DOM while rejecting:
+// - documents exceeding MaxDocumentBytes or MaxNestingDepth,
 // - invalid UTF-8 or invalid/trailing JSON bytes (including trailing '}' or ']'),
 // - duplicate object keys at any depth,
 // - JSON null values at any depth.
 func ParseExactObject(data []byte) (map[string]any, error) {
+	if len(data) > MaxDocumentBytes {
+		return nil, fmt.Errorf("JSON document size %d exceeds %d byte limit", len(data), MaxDocumentBytes)
+	}
 	if !utf8.Valid(data) {
 		return nil, errors.New("invalid UTF-8 in JSON input")
 	}
@@ -41,7 +72,8 @@ func ParseExactObject(data []byte) (map[string]any, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
-	val, err := readValue(dec, "$")
+	var trail []string
+	val, err := readValue(dec, 0, &trail)
 	if err != nil {
 		return nil, err
 	}
@@ -55,32 +87,47 @@ func ParseExactObject(data []byte) (map[string]any, error) {
 	return obj, nil
 }
 
-func readValue(dec *json.Decoder, path string) (any, error) {
+func formatTrail(trail []string) string {
+	if len(trail) == 0 {
+		return "$"
+	}
+	return "$." + strings.Join(trail, ".")
+}
+
+func readValue(dec *json.Decoder, depth int, trail *[]string) (any, error) {
+	if depth > MaxNestingDepth {
+		return nil, fmt.Errorf("%s: JSON nesting depth exceeds limit %d", formatTrail(*trail), MaxNestingDepth)
+	}
 	tok, err := dec.Token()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", formatTrail(*trail), err)
 	}
 	if tok == nil {
-		return nil, fmt.Errorf("%s: null value is forbidden", path)
+		return nil, fmt.Errorf("%s: null value is forbidden", formatTrail(*trail))
 	}
 	switch v := tok.(type) {
 	case json.Delim:
 		switch v {
 		case '{':
+			if depth+1 > MaxNestingDepth {
+				return nil, fmt.Errorf("%s: JSON nesting depth exceeds limit %d", formatTrail(*trail), MaxNestingDepth)
+			}
 			out := make(map[string]any)
 			for dec.More() {
 				ktok, kerr := dec.Token()
 				if kerr != nil {
-					return nil, fmt.Errorf("%s: read key: %w", path, kerr)
+					return nil, fmt.Errorf("%s: read key: %w", formatTrail(*trail), kerr)
 				}
 				key, ok := ktok.(string)
 				if !ok {
-					return nil, fmt.Errorf("%s: object key must be string", path)
+					return nil, fmt.Errorf("%s: object key must be string", formatTrail(*trail))
 				}
 				if _, dup := out[key]; dup {
-					return nil, fmt.Errorf("%s: duplicate object key %q", path, key)
+					return nil, fmt.Errorf("%s: duplicate object key %q", formatTrail(*trail), key)
 				}
-				elem, verr := readValue(dec, path+"."+key)
+				*trail = append(*trail, key)
+				elem, verr := readValue(dec, depth+1, trail)
+				*trail = (*trail)[:len(*trail)-1]
 				if verr != nil {
 					return nil, verr
 				}
@@ -88,14 +135,19 @@ func readValue(dec *json.Decoder, path string) (any, error) {
 			}
 			endTok, eerr := dec.Token()
 			if eerr != nil || endTok != json.Delim('}') {
-				return nil, fmt.Errorf("%s: expected closing '}'", path)
+				return nil, fmt.Errorf("%s: expected closing '}'", formatTrail(*trail))
 			}
 			return out, nil
 		case '[':
+			if depth+1 > MaxNestingDepth {
+				return nil, fmt.Errorf("%s: JSON nesting depth exceeds limit %d", formatTrail(*trail), MaxNestingDepth)
+			}
 			out := make([]any, 0)
 			idx := 0
 			for dec.More() {
-				elem, verr := readValue(dec, fmt.Sprintf("%s[%d]", path, idx))
+				*trail = append(*trail, strconv.Itoa(idx))
+				elem, verr := readValue(dec, depth+1, trail)
+				*trail = (*trail)[:len(*trail)-1]
 				if verr != nil {
 					return nil, verr
 				}
@@ -104,16 +156,16 @@ func readValue(dec *json.Decoder, path string) (any, error) {
 			}
 			endTok, eerr := dec.Token()
 			if eerr != nil || endTok != json.Delim(']') {
-				return nil, fmt.Errorf("%s: expected closing ']'", path)
+				return nil, fmt.Errorf("%s: expected closing ']'", formatTrail(*trail))
 			}
 			return out, nil
 		default:
-			return nil, fmt.Errorf("%s: unexpected delimiter %q", path, v)
+			return nil, fmt.Errorf("%s: unexpected delimiter %q", formatTrail(*trail), v)
 		}
 	case string, bool, json.Number:
 		return v, nil
 	default:
-		return nil, fmt.Errorf("%s: unsupported token type %T", path, tok)
+		return nil, fmt.Errorf("%s: unsupported token type %T", formatTrail(*trail), tok)
 	}
 }
 

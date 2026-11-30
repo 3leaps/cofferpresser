@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -46,9 +45,9 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("purpose-profile-mismatch: pack identity/revisions differ from caller purpose profile")
 	}
 
-	rmBytes, err := os.ReadFile(filepath.Join(opts.RunDir, "run-manifest.json"))
+	rmBytes, err := strictjson.ReadBoundedFile(filepath.Join(opts.RunDir, "run-manifest.json"), strictjson.MaxDocumentBytes)
 	if err != nil {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("missing run-manifest.json: %w", err)
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("missing or oversize run-manifest.json: %w", err)
 	}
 	rmSHA := pack.SHA256Prefixed(rmBytes)
 
@@ -119,7 +118,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 
 	// Enforce caller-pinned expected roster when --roster is supplied.
 	if opts.RosterPath != "" {
-		rb, rerr := os.ReadFile(opts.RosterPath)
+		rb, rerr := strictjson.ReadBoundedFile(opts.RosterPath, strictjson.MaxDocumentBytes)
 		if rerr != nil {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("read roster %s: %w", opts.RosterPath, rerr)
 		}
@@ -144,7 +143,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		}
 	}
 
-	obsBytes, err := os.ReadFile(filepath.Join(opts.RunDir, rm.ObservationsFile))
+	obsBytes, err := strictjson.ReadBoundedFile(filepath.Join(opts.RunDir, rm.ObservationsFile), strictjson.MaxStreamBytes)
 	if err != nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: read observations: %w", err)
 	}

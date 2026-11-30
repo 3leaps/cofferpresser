@@ -47,3 +47,29 @@ func TestDecodePackManifestSupportsFullUint64SeedAndRejectsCaseFoldedAliases(t *
 		t.Fatal("expected case-folded SUITE alias to be rejected")
 	}
 }
+
+func TestParseExactObjectEnforcesNestingAndSizeBudgets(t *testing.T) {
+	// 1. Deep object nesting (> MaxNestingDepth) rejected before DOM completion.
+	deepObj := strings.Repeat(`{"k":`, MaxNestingDepth+2) + "1" + strings.Repeat("}", MaxNestingDepth+2)
+	if _, err := ParseExactObject([]byte(deepObj)); err == nil || !strings.Contains(err.Error(), "nesting depth") {
+		t.Fatalf("expected deep object nesting rejection, got: %v", err)
+	}
+
+	// 2. Deep array nesting inside root object (> MaxNestingDepth) rejected.
+	deepArr := `{"arr":` + strings.Repeat("[", MaxNestingDepth+2) + "1" + strings.Repeat("]", MaxNestingDepth+2) + `}`
+	if _, err := ParseExactObject([]byte(deepArr)); err == nil || !strings.Contains(err.Error(), "nesting depth") {
+		t.Fatalf("expected deep array nesting rejection, got: %v", err)
+	}
+
+	// 3. Mixed object/array nesting (> MaxNestingDepth) rejected.
+	mixed := strings.Repeat(`{"a":[`, (MaxNestingDepth/2)+2) + "1" + strings.Repeat(`]}`, (MaxNestingDepth/2)+2)
+	if _, err := ParseExactObject([]byte(mixed)); err == nil || !strings.Contains(err.Error(), "nesting depth") {
+		t.Fatalf("expected mixed nesting rejection, got: %v", err)
+	}
+
+	// 4. Document exceeding MaxDocumentBytes rejected immediately.
+	oversize := `{"pad":"` + strings.Repeat("x", MaxDocumentBytes) + `"}`
+	if _, err := ParseExactObject([]byte(oversize)); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected oversize document rejection, got: %v", err)
+	}
+}

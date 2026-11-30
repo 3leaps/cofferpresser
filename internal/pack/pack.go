@@ -77,7 +77,7 @@ func ComputePublicKeyDigest(keyRepID string, pubkey []byte) string {
 // LoadAndVerifyPurposeProfile loads purpose-profile.v0.json, computes its sha256, and verifies
 // every referenced descriptor file exists under repoRoot and matches its pinned revision_sha256.
 func LoadAndVerifyPurposeProfile(repoRoot, purposePath, expectedSHA string) (model.PurposeProfile, string, map[string]string, error) {
-	raw, err := os.ReadFile(purposePath)
+	raw, err := strictjson.ReadBoundedFile(purposePath, strictjson.MaxDocumentBytes)
 	if err != nil {
 		return model.PurposeProfile{}, "", nil, err
 	}
@@ -1243,9 +1243,9 @@ func computePackAuthoritySHA256(m model.PackManifest) string {
 // LoadAndVerifyPack loads MANIFEST.json and vectors.ndjson from packDir, verifies pack_sha256 and vectors_sha256,
 // enforces exact case-sensitive schema types, no-null, and no-unknown-fields via strictjson, and enforces optional expectedPackSHA.
 func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []model.PackVector, error) {
-	mBytes, err := os.ReadFile(filepath.Join(packDir, "MANIFEST.json"))
+	mBytes, err := strictjson.ReadBoundedFile(filepath.Join(packDir, "MANIFEST.json"), strictjson.MaxDocumentBytes)
 	if err != nil {
-		return model.PackManifest{}, nil, err
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: %w", err)
 	}
 	m, err := strictjson.DecodePackManifest(mBytes)
 	if err != nil {
@@ -1271,9 +1271,9 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: caller pin %s != pack %s", expectedPackSHA, m.PackSHA256)
 	}
 
-	vBytes, err := os.ReadFile(filepath.Join(packDir, m.VectorsFile))
+	vBytes, err := strictjson.ReadBoundedFile(filepath.Join(packDir, m.VectorsFile), strictjson.MaxStreamBytes)
 	if err != nil {
-		return model.PackManifest{}, nil, err
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: %w", err)
 	}
 	if gotV := SHA256Prefixed(vBytes); gotV != m.VectorsSHA256 {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: vectors_sha256 %s != actual %s", m.VectorsSHA256, gotV)
