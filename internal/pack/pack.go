@@ -94,7 +94,7 @@ func LoadAndVerifyPurposeProfile(repoRoot, purposePath, expectedSHA string) (mod
 	}
 	resolved := make(map[string]string)
 	for id, bind := range pp.AcceptedKeyReps {
-		descBytes, rerr := os.ReadFile(filepath.Join(repoRoot, bind.DescriptorPath))
+		descBytes, rerr := strictjson.ReadBoundedFile(filepath.Join(repoRoot, bind.DescriptorPath), strictjson.MaxDocumentBytes)
 		if rerr != nil {
 			return model.PurposeProfile{}, "", nil, fmt.Errorf("read key-rep descriptor %s: %w", bind.DescriptorPath, rerr)
 		}
@@ -104,7 +104,7 @@ func LoadAndVerifyPurposeProfile(repoRoot, purposePath, expectedSHA string) (mod
 		resolved[id] = bind.RevisionSHA256
 	}
 	for id, bind := range pp.AcceptedProofSuites {
-		descBytes, rerr := os.ReadFile(filepath.Join(repoRoot, bind.DescriptorPath))
+		descBytes, rerr := strictjson.ReadBoundedFile(filepath.Join(repoRoot, bind.DescriptorPath), strictjson.MaxDocumentBytes)
 		if rerr != nil {
 			return model.PurposeProfile{}, "", nil, fmt.Errorf("read proof-suite descriptor %s: %w", bind.DescriptorPath, rerr)
 		}
@@ -300,7 +300,7 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 	}
 
 	provPath := filepath.Join(opts.UpstreamDir, "PROVENANCE.json")
-	provBytes, err := os.ReadFile(provPath)
+	provBytes, err := strictjson.ReadBoundedFile(provPath, strictjson.MaxDocumentBytes)
 	if err != nil {
 		return model.PackManifest{}, err
 	}
@@ -310,7 +310,7 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		return model.PackManifest{}, err
 	}
 	for _, src := range prov.Sources {
-		sb, rerr := os.ReadFile(filepath.Join(opts.UpstreamDir, src.LocalFile))
+		sb, rerr := strictjson.ReadBoundedFile(filepath.Join(opts.UpstreamDir, src.LocalFile), strictjson.MaxStreamBytes)
 		if rerr != nil {
 			return model.PackManifest{}, rerr
 		}
@@ -320,21 +320,21 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 	}
 
 	var rfcDoc rfcKATDoc
-	if b, err := os.ReadFile(filepath.Join(opts.UpstreamDir, "rfc8032_kat_public.json")); err != nil {
+	if b, err := strictjson.ReadBoundedFile(filepath.Join(opts.UpstreamDir, "rfc8032_kat_public.json"), strictjson.MaxDocumentBytes); err != nil {
 		return model.PackManifest{}, err
 	} else if err := json.Unmarshal(b, &rfcDoc); err != nil {
 		return model.PackManifest{}, err
 	}
 
 	var zipDoc zip215Doc
-	if b, err := os.ReadFile(filepath.Join(opts.UpstreamDir, "zip215_consensus_vectors.json")); err != nil {
+	if b, err := strictjson.ReadBoundedFile(filepath.Join(opts.UpstreamDir, "zip215_consensus_vectors.json"), strictjson.MaxDocumentBytes); err != nil {
 		return model.PackManifest{}, err
 	} else if err := json.Unmarshal(b, &zipDoc); err != nil {
 		return model.PackManifest{}, err
 	}
 
 	var wpDoc wycheproofDoc
-	if b, err := os.ReadFile(filepath.Join(opts.UpstreamDir, "wycheproof_ed25519_test.json")); err != nil {
+	if b, err := strictjson.ReadBoundedFile(filepath.Join(opts.UpstreamDir, "wycheproof_ed25519_test.json"), strictjson.MaxStreamBytes); err != nil {
 		return model.PackManifest{}, err
 	} else if err := json.Unmarshal(b, &wpDoc); err != nil {
 		return model.PackManifest{}, err
@@ -1359,7 +1359,7 @@ func AuthorReceipt(
 		return model.AuthoringReceipt{}, fmt.Errorf("purpose-profile-mismatch: pack revisions/profile do not match caller purpose profile")
 	}
 
-	lmBytes, err := os.ReadFile(lineagePath)
+	lmBytes, err := strictjson.ReadBoundedFile(lineagePath, strictjson.MaxDocumentBytes)
 	if err != nil {
 		return model.AuthoringReceipt{}, err
 	}
@@ -1369,7 +1369,7 @@ func AuthorReceipt(
 		return model.AuthoringReceipt{}, err
 	}
 
-	blBytes, err := os.ReadFile(buildLedgerPath)
+	blBytes, err := strictjson.ReadBoundedFile(buildLedgerPath, strictjson.MaxDocumentBytes)
 	if err != nil {
 		return model.AuthoringReceipt{}, err
 	}
@@ -1388,7 +1388,7 @@ func AuthorReceipt(
 		return model.AuthoringReceipt{}, fmt.Errorf("non-disjoint-oracle-lineage: encoders %q and %q share encoder_lineage_id %q", encoderAID, encoderBID, encSpecA.EncoderLineageID)
 	}
 	checkEncPin := func(id string, spec model.EncoderLineageSpec) (model.AttestedEncoderRecord, error) {
-		lockBytes, rerr := os.ReadFile(filepath.Join(repoRoot, spec.LockfileOrPinPath))
+		lockBytes, rerr := strictjson.ReadBoundedFile(filepath.Join(repoRoot, spec.LockfileOrPinPath), strictjson.MaxDocumentBytes)
 		if rerr != nil {
 			return model.AttestedEncoderRecord{}, fmt.Errorf("unattested-oracle-binary: read %s: %w", spec.LockfileOrPinPath, rerr)
 		}
@@ -1396,7 +1396,7 @@ func AuthorReceipt(
 		if lockSHA != spec.LockfileSHA256 {
 			return model.AttestedEncoderRecord{}, fmt.Errorf("unattested-oracle-binary: encoder %s lockfile sha256 %s != %s", id, lockSHA, spec.LockfileSHA256)
 		}
-		artBytes, rerr := os.ReadFile(filepath.Join(repoRoot, spec.ArtifactPath))
+		artBytes, rerr := strictjson.ReadBoundedFile(filepath.Join(repoRoot, spec.ArtifactPath), strictjson.MaxDocumentBytes)
 		if rerr != nil {
 			return model.AttestedEncoderRecord{}, fmt.Errorf("unattested-oracle-binary: read %s: %w", spec.ArtifactPath, rerr)
 		}
@@ -1441,7 +1441,7 @@ func AuthorReceipt(
 		if !ok || !dSpec.AuthoringEligible {
 			return model.AttestedDriverRecord{}, model.DriverLineageSpec{}, fmt.Errorf("unattested-oracle-binary: driver %q missing or not authoring_eligible in lineage manifest", matched.DriverID)
 		}
-		lockBytes, err := os.ReadFile(filepath.Join(repoRoot, dSpec.LockfilePath))
+		lockBytes, err := strictjson.ReadBoundedFile(filepath.Join(repoRoot, dSpec.LockfilePath), strictjson.MaxDocumentBytes)
 		if err != nil {
 			return model.AttestedDriverRecord{}, model.DriverLineageSpec{}, fmt.Errorf("unattested-oracle-binary: read lockfile %s: %w", dSpec.LockfilePath, err)
 		}

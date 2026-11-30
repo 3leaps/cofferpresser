@@ -13,6 +13,7 @@ import (
 	"github.com/3leaps/cofferpresser/internal/evidence"
 	"github.com/3leaps/cofferpresser/internal/model"
 	"github.com/3leaps/cofferpresser/internal/pack"
+	"github.com/3leaps/cofferpresser/internal/strictjson"
 	"github.com/3leaps/cofferpresser/internal/verify"
 )
 
@@ -171,7 +172,7 @@ func runCLI(args []string) int {
 		if err := fs.Parse(args[1:]); err != nil || len(driverPairs) == 0 {
 			return 2
 		}
-		lmBytes, err := os.ReadFile(*lineagePath)
+		lmBytes, err := strictjson.ReadBoundedFile(*lineagePath, strictjson.MaxDocumentBytes)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -198,7 +199,7 @@ func runCLI(args []string) int {
 				fmt.Fprintf(os.Stderr, "unknown driver_id %q in lineage manifest\n", id)
 				return 3
 			}
-			lockBytes, err := os.ReadFile(filepath.Join(*repoRoot, dSpec.LockfilePath))
+			lockBytes, err := strictjson.ReadBoundedFile(filepath.Join(*repoRoot, dSpec.LockfilePath), strictjson.MaxDocumentBytes)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				return 3

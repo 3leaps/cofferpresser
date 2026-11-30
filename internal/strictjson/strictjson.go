@@ -23,6 +23,9 @@ const (
 
 // ReadBoundedFile reads path up to maxBytes, failing closed before allocating unbounded memory on oversized files.
 func ReadBoundedFile(path string, maxBytes int64) ([]byte, error) {
+	if maxBytes <= 0 || maxBytes >= math.MaxInt64 {
+		return nil, fmt.Errorf("invalid file read ceiling %d", maxBytes)
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

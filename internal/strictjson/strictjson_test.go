@@ -2,6 +2,8 @@ package strictjson
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -71,5 +73,22 @@ func TestParseExactObjectEnforcesNestingAndSizeBudgets(t *testing.T) {
 	oversize := `{"pad":"` + strings.Repeat("x", MaxDocumentBytes) + `"}`
 	if _, err := ParseExactObject([]byte(oversize)); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("expected oversize document rejection, got: %v", err)
+	}
+
+	// 5. ReadBoundedFile rejects oversized file on disk AND rejects invalid/MaxInt64 ceilings without overflow.
+	tmp, err := os.MkdirTemp("", "strictjson-bounded-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmp)
+	fpath := filepath.Join(tmp, "big.json")
+	if err := os.WriteFile(fpath, []byte(strings.Repeat("x", 1024)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadBoundedFile(fpath, 512); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("expected ReadBoundedFile to reject oversized file, got: %v", err)
+	}
+	if _, err := ReadBoundedFile(fpath, math.MaxInt64); err == nil || !strings.Contains(err.Error(), "invalid file read ceiling") {
+		t.Fatalf("expected ReadBoundedFile to reject MaxInt64 ceiling without overflow, got: %v", err)
 	}
 }
