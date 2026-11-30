@@ -1,0 +1,18 @@
+{
+  "schema": "cofferpresser/key-representation-descriptor/v0",
+  "key_representation_id": "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+  "status": "staging-pre-crucible-v0.2.16",
+  "staging_notice": "Staging qualification descriptor; not a Crucible conformance claim until promoted in 3leaps/crucible.",
+  "byte_length": 32,
+  "encoding": "edwards25519-compressed-le-32",
+  "rules": [
+    "exact-length-32-bytes",
+    "canonical-field-element-y-lt-2p255m19",
+    "reject-negative-zero-0x00x31-0x80",
+    "valid-curve-point-decompression",
+    "canonical-recompression-byte-identity",
+    "reject-small-order-8-torsion-8A-eq-identity"
+  ],
+  "public_key_digest_preimage": "sha256(\"3leaps-public-key-digest-v0\\x00\" || ascii(key_representation_id) || \"\\x00\" || canonical_pubkey_32_bytes)",
+  "refusal_code_on_violation": "key-malformed"
+}

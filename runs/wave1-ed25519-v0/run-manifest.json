@@ -1,0 +1,189 @@
+{
+  "schema": "cofferpresser/run-manifest/v0",
+  "run_id": "wave1-ed25519-v0",
+  "harness_version": "0.1.0",
+  "status": "staging-pre-crucible-v0.2.16",
+  "staging_notice": "Staging qualification purpose profile; not a Crucible conformance claim until promoted revisions are pinned.",
+  "pack_id": "ed25519-wave1-full",
+  "pack_sha256": "sha256:995bb6dfd9a3dd2fc6fc51f896b097db4d4bd641ebf183ddd629064745ea2c81",
+  "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
+  "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
+  "resolved_revisions": {
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
+    "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
+  },
+  "host": {
+    "goos": "darwin",
+    "goarch": "arm64",
+    "go_version": "go1.27.4",
+    "num_cpu": 12
+  },
+  "budgets": {
+    "per_case_timeout_ms": 5000,
+    "session_timeout_ms": 60000,
+    "max_frame_bytes": 262144,
+    "max_stderr_bytes": 65536,
+    "memory_enforced": false,
+    "process_group_kill": true,
+    "strict_env_allowlist": true
+  },
+  "subjects": [
+    {
+      "subject_id": "rust-dalek-strict",
+      "driver_id": "rust-ed25519-dalek",
+      "driver_version": "0.1.0",
+      "requested_mode": "ed25519-rfc8032-strict",
+      "selected_mode": "ed25519-rfc8032-strict",
+      "binary_sha256_before": "sha256:cb159d089a5bc52e402380706c3aa942128d0ccc45b05e2b6a5545330648b0e9",
+      "binary_sha256_after": "sha256:cb159d089a5bc52e402380706c3aa942128d0ccc45b05e2b6a5545330648b0e9",
+      "self_reported_engine": {
+        "acceleration_path": "u64-backend-fast",
+        "curve_backend": "curve25519-dalek/4.1.3",
+        "library_name": "ed25519-dalek",
+        "library_version": "2.2.0",
+        "native_lineage": "dalek-rust",
+        "subject_role": "qualification",
+        "toolchain": "rustc"
+      },
+      "capabilities": [
+        "op:verify-detached",
+        "op:decode-public-key",
+        "key-rep:urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+        "proof-suite:urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "peak_rss_bytes": 2457600,
+      "wall_elapsed_ms": 51,
+      "stderr_truncated": false,
+      "containment_passed": true,
+      "memory_containment": "unavailable"
+    },
+    {
+      "subject_id": "go-ed25519-strict",
+      "driver_id": "go-ed25519",
+      "driver_version": "0.1.0",
+      "requested_mode": "ed25519-rfc8032-strict",
+      "selected_mode": "ed25519-rfc8032-strict",
+      "binary_sha256_before": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "binary_sha256_after": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "self_reported_engine": {
+        "acceleration_path": "pure-go-64bit",
+        "curve_backend": "filippo.io/edwards25519/v1.1.0",
+        "library_name": "crypto/ed25519+filippo.io/edwards25519",
+        "library_version": "go1.27.4",
+        "native_lineage": "go-edwards25519",
+        "subject_role": "qualification",
+        "toolchain": "go1.27.4"
+      },
+      "capabilities": [
+        "op:verify-detached",
+        "op:decode-public-key",
+        "key-rep:urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+        "proof-suite:urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "peak_rss_bytes": 5849088,
+      "wall_elapsed_ms": 95,
+      "stderr_truncated": false,
+      "containment_passed": true,
+      "memory_containment": "unavailable"
+    },
+    {
+      "subject_id": "go-stdlib",
+      "driver_id": "go-ed25519",
+      "driver_version": "0.1.0",
+      "requested_mode": "ed25519-go-stdlib",
+      "selected_mode": "ed25519-go-stdlib",
+      "binary_sha256_before": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "binary_sha256_after": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "self_reported_engine": {
+        "acceleration_path": "pure-go-64bit",
+        "curve_backend": "filippo.io/edwards25519/v1.1.0",
+        "library_name": "crypto/ed25519+filippo.io/edwards25519",
+        "library_version": "go1.27.4",
+        "native_lineage": "go-edwards25519",
+        "subject_role": "migration-baseline",
+        "toolchain": "go1.27.4"
+      },
+      "capabilities": [
+        "op:verify-detached",
+        "op:decode-public-key",
+        "key-rep:urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+        "proof-suite:urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "peak_rss_bytes": 5718016,
+      "wall_elapsed_ms": 24,
+      "stderr_truncated": false,
+      "containment_passed": true,
+      "memory_containment": "unavailable"
+    },
+    {
+      "subject_id": "rust-dalek-default",
+      "driver_id": "rust-ed25519-dalek",
+      "driver_version": "0.1.0",
+      "requested_mode": "ed25519-dalek-default",
+      "selected_mode": "ed25519-dalek-default",
+      "binary_sha256_before": "sha256:cb159d089a5bc52e402380706c3aa942128d0ccc45b05e2b6a5545330648b0e9",
+      "binary_sha256_after": "sha256:cb159d089a5bc52e402380706c3aa942128d0ccc45b05e2b6a5545330648b0e9",
+      "self_reported_engine": {
+        "acceleration_path": "u64-backend-fast",
+        "curve_backend": "curve25519-dalek/4.1.3",
+        "library_name": "ed25519-dalek",
+        "library_version": "2.2.0",
+        "native_lineage": "dalek-rust",
+        "subject_role": "migration-baseline",
+        "toolchain": "rustc"
+      },
+      "capabilities": [
+        "op:verify-detached",
+        "op:decode-public-key",
+        "key-rep:urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+        "proof-suite:urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "peak_rss_bytes": 2473984,
+      "wall_elapsed_ms": 18,
+      "stderr_truncated": false,
+      "containment_passed": true,
+      "memory_containment": "unavailable"
+    },
+    {
+      "subject_id": "go-zip215",
+      "driver_id": "go-ed25519",
+      "driver_version": "0.1.0",
+      "requested_mode": "ed25519-zip215",
+      "selected_mode": "ed25519-zip215",
+      "binary_sha256_before": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "binary_sha256_after": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "self_reported_engine": {
+        "acceleration_path": "pure-go-64bit",
+        "curve_backend": "filippo.io/edwards25519/v1.1.0",
+        "library_name": "github.com/hdevalence/ed25519consensus",
+        "library_version": "go1.27.4",
+        "native_lineage": "go-edwards25519",
+        "subject_role": "migration-baseline",
+        "toolchain": "go1.27.4"
+      },
+      "capabilities": [
+        "op:verify-detached",
+        "op:decode-public-key",
+        "key-rep:urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+        "proof-suite:urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "peak_rss_bytes": 5783552,
+      "wall_elapsed_ms": 21,
+      "stderr_truncated": false,
+      "containment_passed": true,
+      "memory_containment": "unavailable"
+    }
+  ],
+  "observations_file": "observations.ndjson",
+  "observations_sha256": "sha256:641d03d4f88948e9314bd44a920ab9f89088aa2604cf5dbef9ccda4be66444d3"
+}

@@ -1,0 +1,10 @@
+# Cofferpresser application identity.
+app:
+  vendor: 3leaps
+  binary_name: cofferpresser
+  env_prefix: COFFERPRESSER_
+  config_name: cofferpresser
+  description: "Cryptographic qualification, differential conformance, and fault-containment harness across signing, hashing/digests, key encodings, key custody, and gated AEAD/KDF/envelope suites."
+  version: "0.1.0"
+metadata:
+  repository_category: cli

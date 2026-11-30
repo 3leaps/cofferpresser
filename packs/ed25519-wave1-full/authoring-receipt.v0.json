@@ -1,0 +1,105 @@
+{
+  "schema": "cofferpresser/authoring-receipt/v0",
+  "pack_id": "ed25519-wave1-full",
+  "pack_sha256": "sha256:995bb6dfd9a3dd2fc6fc51f896b097db4d4bd641ebf183ddd629064745ea2c81",
+  "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
+  "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
+  "resolved_revisions": {
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
+    "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
+  },
+  "lineage_manifest_sha256": "sha256:0e01656e8aa8a78cc003e091b1833b2afe11d30ce207e4aabc5bf364297f0a6c",
+  "encoders": [
+    {
+      "encoder_id": "canonprims-go",
+      "encoder_lineage_id": "3leaps-canonprims",
+      "lockfile_sha256": "sha256:b77ceda643ff560066b088627883e4bcba16a292f65004f829a1c4fe1400cee4",
+      "artifact_sha256": "sha256:ffa758073e6ef44123fbd4b7b02236796d5e5808d48821c1f294509ceb62da84"
+    },
+    {
+      "encoder_id": "python-stdlib-jcs",
+      "encoder_lineage_id": "python-stdlib-jcs-ref",
+      "lockfile_sha256": "sha256:f453ed86db26a5b512bb98dc1e3805febefd306aac85a49f0321e5a75113c452",
+      "artifact_sha256": "sha256:f453ed86db26a5b512bb98dc1e3805febefd306aac85a49f0321e5a75113c452"
+    }
+  ],
+  "strict_oracles": [
+    {
+      "driver_id": "rust-ed25519-dalek",
+      "mode": "ed25519-rfc8032-strict",
+      "engine_lineage_id": "dalek-rust",
+      "binary_sha256": "sha256:1baffa7540fb9a0810d40d8c4eead77b00ff6ef5b441f989dc124d11fe505f3a",
+      "lockfile_sha256": "sha256:ed4d85212c57d4290afad28d1336a6edd3e0ba5ad221553bd5e8ebc2752b83ea"
+    },
+    {
+      "driver_id": "go-ed25519",
+      "mode": "ed25519-rfc8032-strict",
+      "engine_lineage_id": "go-edwards25519",
+      "binary_sha256": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
+    }
+  ],
+  "lax_witnesses": {
+    "stdlib_small_order_accepted_cases": [
+      "neg-key-small-order-a-with-prime-order-r",
+      "neg-key-small-order-identity-all-zero",
+      "wycheproof-tc-152",
+      "wycheproof-tc-153",
+      "wycheproof-tc-155",
+      "wycheproof-tc-156",
+      "wycheproof-tc-157",
+      "wycheproof-tc-158",
+      "wycheproof-tc-159",
+      "zip215-extra-000"
+    ],
+    "non_small_order_r_small_order_a_cases": [
+      "neg-key-small-order-a-with-prime-order-r",
+      "wycheproof-tc-152"
+    ],
+    "dalek_default_zip215_accepted_cases": [
+      "neg-key-noncanonical-neg-zero",
+      "neg-key-small-order-a-with-prime-order-r",
+      "neg-key-small-order-identity-all-zero",
+      "wycheproof-tc-152",
+      "wycheproof-tc-153",
+      "wycheproof-tc-154",
+      "wycheproof-tc-155",
+      "wycheproof-tc-156",
+      "wycheproof-tc-157",
+      "wycheproof-tc-158",
+      "wycheproof-tc-159",
+      "zip215-extra-000"
+    ],
+    "go_zip215_accepted_cases": [
+      "neg-key-noncanonical-neg-zero",
+      "neg-key-noncanonical-y-eq-p",
+      "neg-key-small-order-a-with-prime-order-r",
+      "neg-key-small-order-identity-all-zero",
+      "neg-sig-mixed-order-r-zip215-accept",
+      "wycheproof-tc-151",
+      "wycheproof-tc-152",
+      "wycheproof-tc-153",
+      "wycheproof-tc-154",
+      "wycheproof-tc-155",
+      "wycheproof-tc-156",
+      "wycheproof-tc-157",
+      "wycheproof-tc-158",
+      "wycheproof-tc-159",
+      "zip215-extra-000",
+      "zip215-extra-001",
+      "zip215-extra-002",
+      "zip215-extra-003",
+      "zip215-extra-004",
+      "zip215-extra-005",
+      "zip215-extra-006",
+      "zip215-extra-007",
+      "zip215-extra-008",
+      "zip215-extra-009",
+      "zip215-extra-010",
+      "zip215-extra-011"
+    ]
+  },
+  "case_count": 254,
+  "l2_transcript_count": 9,
+  "verified": true
+}

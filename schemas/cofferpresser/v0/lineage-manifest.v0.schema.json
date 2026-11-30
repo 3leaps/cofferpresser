@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/lineage-manifest.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "encoders",
+    "drivers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/lineage-manifest/v0"
+    },
+    "encoders": {
+      "type": "object"
+    },
+    "drivers": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

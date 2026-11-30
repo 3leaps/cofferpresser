@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/summarize-report.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "evidence_valid",
+    "qualification_passed",
+    "verification_level",
+    "run_origin_authenticated",
+    "status",
+    "staging_notice",
+    "payload_fixture_scope",
+    "pack_id",
+    "pack_sha256",
+    "purpose_profile_id",
+    "purpose_profile_sha256",
+    "resolved_revisions",
+    "run_manifest_sha256",
+    "correctness",
+    "containment",
+    "migration_divergence",
+    "telemetry"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/summarize-report/v0"
+    },
+    "evidence_valid": {
+      "type": "boolean"
+    },
+    "qualification_passed": {
+      "type": "boolean"
+    },
+    "verification_level": {
+      "type": "string",
+      "enum": [
+        "pinned-pack-and-run",
+        "internal-consistency-against-pinned-pack"
+      ]
+    },
+    "run_origin_authenticated": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string"
+    },
+    "staging_notice": {
+      "type": "string"
+    },
+    "payload_fixture_scope": {
+      "type": "string"
+    },
+    "pack_id": {
+      "type": "string"
+    },
+    "pack_sha256": {
+      "type": "string"
+    },
+    "purpose_profile_id": {
+      "type": "string"
+    },
+    "purpose_profile_sha256": {
+      "type": "string"
+    },
+    "resolved_revisions": {
+      "type": "object"
+    },
+    "run_manifest_sha256": {
+      "type": "string"
+    },
+    "correctness": {
+      "type": "object"
+    },
+    "containment": {
+      "type": "object"
+    },
+    "migration_divergence": {
+      "type": "object"
+    },
+    "telemetry": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "cofferpresser/proof-suite-descriptor/v0",
+  "proof_suite_id": "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0",
+  "status": "staging-pre-crucible-v0.2.16",
+  "staging_notice": "Staging qualification descriptor; not a Crucible conformance claim until promoted in 3leaps/crucible.",
+  "required_key_representation_id": "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0",
+  "signature_byte_length": 64,
+  "verification_equation": "[S]B = R + [SHA-512(R || A || M)]A",
+  "accepted_domains": [
+    "3leaps.identity-evidence.evaluator.v0",
+    "3leaps.identity-evidence.local-process-session.v0",
+    "3leaps.identity-evidence.request-proof.v0"
+  ],
+  "payload_fixture_scope": "transcript-interoperability-only",
+  "refusal_precedence": [
+    {
+      "step": 1,
+      "check": "accepted proof_suite_id and key_representation_id in active purpose profile",
+      "refusal_codes": [
+        "unsupported-crypto-suite",
+        "unsupported-key-representation"
+      ]
+    },
+    {
+      "step": 2,
+      "check": "signed transcript.domain equals verifier expected_domain (Layer-2 envelope cases)",
+      "refusal_codes": [
+        "domain-mismatch"
+      ]
+    },
+    {
+      "step": 3,
+      "check": "public key A exact 32 bytes, canonical y < p, not -0, on-curve, and [8]A != I",
+      "refusal_codes": [
+        "key-malformed"
+      ]
+    },
+    {
+      "step": 4,
+      "check": "public_key_digest matches domain-separated preimage over key_representation_id and canonical 32-byte A (Layer-2 envelope cases)",
+      "refusal_codes": [
+        "public-key-digest-mismatch"
+      ]
+    },
+    {
+      "step": 5,
+      "check": "signature exact 64 bytes",
+      "refusal_codes": [
+        "proof-malformed"
+      ]
+    },
+    {
+      "step": 6,
+      "check": "canonical R (y < p, not -0, on-curve, byte-identical recompression), [8]R != I, canonical scalar 0 <= S < L, and [S]B = R + [SHA-512(R || A || M)]A",
+      "refusal_codes": [
+        "proof-invalid"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/pack-manifest.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "pack_id",
+    "pack_tier",
+    "suite",
+    "seed",
+    "status",
+    "payload_fixture_scope",
+    "purpose_profile_id",
+    "purpose_profile_sha256",
+    "resolved_revisions",
+    "upstream_provenance_sha256",
+    "vectors_file",
+    "vectors_sha256",
+    "case_count",
+    "class_counts",
+    "pack_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/pack-manifest/v0"
+    },
+    "pack_id": {
+      "type": "string"
+    },
+    "pack_tier": {
+      "type": "string",
+      "enum": [
+        "full-qualification",
+        "curated-candidate"
+      ]
+    },
+    "suite": {
+      "type": "string"
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string"
+    },
+    "staging_notice": {
+      "type": "string"
+    },
+    "payload_fixture_scope": {
+      "type": "string"
+    },
+    "purpose_profile_id": {
+      "type": "string"
+    },
+    "purpose_profile_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "resolved_revisions": {
+      "type": "object"
+    },
+    "upstream_provenance_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "vectors_file": {
+      "type": "string"
+    },
+    "vectors_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "case_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "class_counts": {
+      "type": "object"
+    },
+    "pack_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/authoring-receipt.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "pack_id",
+    "pack_sha256",
+    "purpose_profile_id",
+    "purpose_profile_sha256",
+    "resolved_revisions",
+    "lineage_manifest_sha256",
+    "encoders",
+    "strict_oracles",
+    "lax_witnesses",
+    "case_count",
+    "l2_transcript_count",
+    "verified"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/authoring-receipt/v0"
+    },
+    "pack_id": {
+      "type": "string"
+    },
+    "pack_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "purpose_profile_id": {
+      "type": "string"
+    },
+    "purpose_profile_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "resolved_revisions": {
+      "type": "object"
+    },
+    "lineage_manifest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "encoders": {
+      "type": "array"
+    },
+    "strict_oracles": {
+      "type": "array"
+    },
+    "lax_witnesses": {
+      "type": "object"
+    },
+    "case_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "l2_transcript_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "verified": {
+      "const": true
+    }
+  },
+  "additionalProperties": false
+}

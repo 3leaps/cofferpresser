@@ -1,0 +1,37 @@
+{
+  "schema": "cofferpresser/upstream-provenance/v0",
+  "sources": [
+    {
+      "id": "wycheproof-ed25519-v1",
+      "upstream_url": "https://github.com/C2SP/wycheproof",
+      "upstream_commit": "c0cfeee0654850a5f407628a00381e6e685227cd",
+      "upstream_path": "testvectors_v1/ed25519_test.json",
+      "local_file": "wycheproof_ed25519_test.json",
+      "sha256": "sha256:ea80ffebac085e21cb9d3e903e7fa2b448d96702da5b31f061d0b83b430b74b3",
+      "bytes": 172628,
+      "spdx_license": "Apache-2.0",
+      "license_file": "LICENSE-WYCHEPROOF.txt"
+    },
+    {
+      "id": "zip215-consensus",
+      "upstream_url": "https://github.com/hdevalence/ed25519consensus",
+      "upstream_commit": "15731de461e4d21d6a79d5b7aaf473454f9d2009",
+      "upstream_path": "zip215_test.go",
+      "upstream_sha256": "sha256:7008831b7a73cd5143e5f26d5db28a508c679e6a87f799104241c9ff44c834bd",
+      "local_file": "zip215_consensus_vectors.json",
+      "sha256": "sha256:6c36ff326c9d91dbbe45c3fdb5095f2860ecc95fc065d71ecf28d0c0f36d3c0f",
+      "bytes": 77048,
+      "spdx_license": "BSD-3-Clause",
+      "license_file": "LICENSE-ED25519CONSENSUS.txt"
+    },
+    {
+      "id": "rfc8032-ed25519-public-kats",
+      "upstream_url": "https://www.rfc-editor.org/rfc/rfc8032",
+      "upstream_section": "7.1",
+      "local_file": "rfc8032_kat_public.json",
+      "sha256": "sha256:7e2e7e2bcb235eceebfd15a54f6ca6726cc9c7de03ed88bfa843ab77a157d9ae",
+      "bytes": 2016,
+      "spdx_license": "BSD-3-Clause"
+    }
+  ]
+}
