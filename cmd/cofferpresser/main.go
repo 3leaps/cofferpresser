@@ -60,10 +60,16 @@ func runCLI(args []string) int {
 				fmt.Fprintln(os.Stderr, err)
 				return 1
 			}
-			fmt.Println(string(b))
+			if _, err := os.Stdout.Write(append(b, '\n')); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 			return 0
 		}
-		fmt.Print(buildinfo.FormatText(info, *extended || *shortExt))
+		if _, err := os.Stdout.WriteString(buildinfo.FormatText(info, *extended || *shortExt)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 
 	case "generate":

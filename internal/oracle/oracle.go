@@ -9,7 +9,7 @@ import (
 
 // GradeObservation is a pure disposition oracle: it compares a driver's observed
 // (disposition, refusal_code) against the pinned vector expectation and active purpose profile.
-// It NEVER imports or executes any cryptographic signature or curve equation (R2 / secrev #3).
+// It NEVER imports or executes any cryptographic signature or curve equation.
 func GradeObservation(
 	vec model.PackVector,
 	obs model.CaseObservation,
@@ -24,7 +24,28 @@ func GradeObservation(
 		}
 	}
 
+	if vec.ExpectedDisposition == "unsupported" {
+		if obs.Disposition != "unsupported" {
+			return false, &model.Diagnostic{
+				Code:       "unexpected-disposition",
+				SubjectKey: obs.SubjectKey,
+				CaseID:     vec.CaseID,
+				Message:    fmt.Sprintf("expected unsupported (%s), got %s (%s)", vec.ExpectedRefusalCode, obs.Disposition, obs.RefusalCode),
+			}
+		}
+		if vec.ExpectedRefusalCode != "" && obs.RefusalCode != vec.ExpectedRefusalCode {
+			return false, &model.Diagnostic{
+				Code:       "refusal-code-mismatch",
+				SubjectKey: obs.SubjectKey,
+				CaseID:     vec.CaseID,
+				Message:    fmt.Sprintf("expected refusal_code %q, got %q", vec.ExpectedRefusalCode, obs.RefusalCode),
+			}
+		}
+		return true, nil
+	}
+
 	isSuiteApplicable := hasCapability(declaredCapabilities, "proof-suite:"+vec.ProofSuiteID) ||
+		(vec.Operation == "decode-public-key" && hasCapability(declaredCapabilities, "key-rep:"+vec.KeyRepresentationID)) ||
 		vec.ExpectedRefusalCode == "unsupported-crypto-suite" ||
 		vec.ExpectedRefusalCode == "unsupported-key-representation"
 
@@ -47,6 +68,15 @@ func GradeObservation(
 			}
 		}
 		return true, nil
+	}
+
+	if vec.ExpectedDisposition != "rejected" {
+		return false, &model.Diagnostic{
+			Code:       "class-invariant-violation",
+			SubjectKey: obs.SubjectKey,
+			CaseID:     vec.CaseID,
+			Message:    fmt.Sprintf("invalid expected_disposition %q", vec.ExpectedDisposition),
+		}
 	}
 
 	// ExpectedDisposition == "rejected"

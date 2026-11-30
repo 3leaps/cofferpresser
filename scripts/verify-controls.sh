@@ -303,6 +303,30 @@ assert_exit_and_grep "CTRL-07e-contradictory-manifest-caught" 5 "contradictory-r
 assert_exit_and_grep "CTRL-07f-missing-gitleaks-fails-closed" 1 "gitleaks is required" \
     env COFFERPRESSER_GITLEAKS_BIN="$work/nonexistent-gitleaks" bash "$repo_root/scripts/check-key-hygiene.sh"
 
+# CTRL-07g0: Observation-only fault on migration-baseline subject with unchanged manifest containment_passed=true is rejected as contradictory-run-manifest
+cp -R "$valid_run" "$work/ctrl07-mig-obs-only"
+python3 - "$work/ctrl07-mig-obs-only" <<'PY'
+import hashlib, json, pathlib, sys
+rdir = pathlib.Path(sys.argv[1])
+lines = (rdir / "observations.ndjson").read_text().splitlines()
+mutated = []
+injected = False
+for ln in lines:
+    ob = json.loads(ln)
+    if not injected and ob["subject_id"] == "go-stdlib":
+        ob["fault_code"] = "subject-timeout"
+        ob["detail"] = "observation-only migration fault"
+        injected = True
+    mutated.append(json.dumps(ob, separators=(",", ":")))
+new_obs = ("\n".join(mutated) + "\n").encode("utf-8")
+(rdir / "observations.ndjson").write_bytes(new_obs)
+rm = json.loads((rdir / "run-manifest.json").read_text())
+rm["observations_sha256"] = "sha256:" + hashlib.sha256(new_obs).hexdigest()
+(rdir / "run-manifest.json").write_text(json.dumps(rm, indent=2) + "\n")
+PY
+assert_exit_and_grep "CTRL-07g0-migration-obs-only-fault-contradiction" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --roster "$repo_root/config/profiles/ed25519/wave1-roster.v0.json" --run "$work/ctrl07-mig-obs-only" --require-pass
+
 # CTRL-07g: Observation fault on migration-baseline subject invalidates containment even when qualification subjects pass
 cp -R "$valid_run" "$work/ctrl07-mig-fault"
 python3 - "$work/ctrl07-mig-fault" <<'PY'
@@ -352,4 +376,50 @@ PY
 assert_exit_and_grep "CTRL-07h-empty-pack-refused" 3 "class-invariant-violation" \
     "$bin" validate --pack "$work/empty-pack"
 
-echo "ALL 7 NEGATIVE CONTROL GROUPS (28 SUB-ASSERTIONS) PASSED"
+# CTRL-07i: Null exit_code and null timed_out in run-manifest.json are explicitly rejected (exit 5 contradictory-run-manifest)
+cp -R "$valid_run" "$work/ctrl07-null-exit"
+python3 - "$work/ctrl07-null-exit/run-manifest.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["subjects"][0]["exit_code"] = None
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07i1-null-exit-code-rejected" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl07-null-exit" --require-pass
+
+cp -R "$valid_run" "$work/ctrl07-null-timeout"
+python3 - "$work/ctrl07-null-timeout/run-manifest.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["subjects"][0]["timed_out"] = None
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07i2-null-timed-out-rejected" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl07-null-timeout" --require-pass
+
+# CTRL-07j: Unknown property or null suite in MANIFEST.json rejected by strict pack loader (exit 3 pack-digest-mismatch)
+cp -R "$curated_pack" "$work/ctrl07-extra-prop-pack"
+python3 - "$work/ctrl07-extra-prop-pack/MANIFEST.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["unexpected_extra_field"] = "forbidden"
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07j1-pack-extra-field-rejected" 3 "pack-digest-mismatch" \
+    "$bin" validate --pack "$work/ctrl07-extra-prop-pack"
+
+cp -R "$curated_pack" "$work/ctrl07-null-suite-pack"
+python3 - "$work/ctrl07-null-suite-pack/MANIFEST.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["suite"] = None
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07j2-pack-null-suite-rejected" 3 "pack-digest-mismatch" \
+    "$bin" validate --pack "$work/ctrl07-null-suite-pack"
+
+echo "ALL 7 NEGATIVE CONTROL GROUPS (33 SUB-ASSERTIONS) PASSED"

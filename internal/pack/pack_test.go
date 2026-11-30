@@ -3,7 +3,9 @@ package pack
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/3leaps/cofferpresser/internal/containment"
 )
@@ -57,5 +59,32 @@ func TestVerifyNotInsideGitRejectsRepoSubdirAndSymlink(t *testing.T) {
 	// because OS traversal enters repo/scratch rather than external/scratch.
 	if err := containment.VerifyNotInsideGit(symlinkIntoGit + "/../escaped-into-repo-parent"); err == nil {
 		t.Fatal("expected VerifyNotInsideGit to reject symlink/.. traversal entering git repository")
+	}
+}
+
+func TestRunBoundedCommandRejectsStdoutStderrOverflowAndTimeout(t *testing.T) {
+	tmp, err := os.MkdirTemp("", "cofferpresser-bounded-cmd-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmp)
+	env := []string{"HOME=" + tmp, "TMPDIR=" + tmp, "LC_ALL=C"}
+
+	// 1. Stdout overflow fails closed.
+	_, err = containment.RunBoundedCommand(tmp, env, "/bin/sh", []string{"-c", "printf '%0512d' 0"}, nil, 128, 128, 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "stdout exceeded") {
+		t.Fatalf("expected stdout overflow rejection, got: %v", err)
+	}
+
+	// 2. Stderr overflow fails closed even when stdout is valid and process exits 0.
+	_, err = containment.RunBoundedCommand(tmp, env, "/bin/sh", []string{"-c", "printf 'ok'; printf '%0512d' 0 >&2"}, nil, 128, 128, 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "stderr exceeded") {
+		t.Fatalf("expected stderr overflow rejection, got: %v", err)
+	}
+
+	// 3. Wall-clock timeout fails closed and kills child group.
+	_, err = containment.RunBoundedCommand(tmp, env, "/bin/sh", []string{"-c", "sleep 5"}, nil, 128, 128, 150*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("expected timeout rejection, got: %v", err)
 	}
 }

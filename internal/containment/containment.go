@@ -275,6 +275,9 @@ func RunBoundedCommand(
 	if outBuf.truncated {
 		return nil, fmt.Errorf("subprocess %s stdout exceeded %d bytes", filepath.Base(execPath), maxStdout)
 	}
+	if errBuf.truncated {
+		return nil, fmt.Errorf("subprocess %s stderr exceeded %d bytes", filepath.Base(execPath), maxStderr)
+	}
 	return outBuf.buf.Bytes(), nil
 }
 

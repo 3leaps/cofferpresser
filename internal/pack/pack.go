@@ -1239,22 +1239,91 @@ func computePackAuthoritySHA256(m model.PackManifest) string {
 	return SHA256Prefixed(canonical)
 }
 
+func isSHA256Prefixed(s string) bool {
+	if !strings.HasPrefix(s, "sha256:") || len(s) != 71 {
+		return false
+	}
+	for i := 7; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeStrictJSON(data []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if dec.More() {
+		return fmt.Errorf("unexpected trailing JSON data")
+	}
+	return nil
+}
+
 // LoadAndVerifyPack loads MANIFEST.json and vectors.ndjson from packDir, verifies pack_sha256 and vectors_sha256,
-// and enforces optional caller-supplied expectedPackSHA.
+// enforces strict schema types and unknown-field rejection, and enforces optional caller-supplied expectedPackSHA.
 func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []model.PackVector, error) {
 	mBytes, err := os.ReadFile(filepath.Join(packDir, "MANIFEST.json"))
 	if err != nil {
 		return model.PackManifest{}, nil, err
 	}
+	rawDec := json.NewDecoder(bytes.NewReader(mBytes))
+	rawDec.UseNumber()
+	var rawM map[string]any
+	if err := rawDec.Decode(&rawM); err != nil || rawM == nil {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid MANIFEST.json: %v", err)
+	}
+	for _, sKey := range []string{"schema", "pack_id", "pack_tier", "suite", "status", "payload_fixture_scope", "purpose_profile_id", "purpose_profile_sha256", "upstream_provenance_sha256", "vectors_file", "vectors_sha256", "pack_sha256"} {
+		v, ok := rawM[sKey]
+		s, isStr := v.(string)
+		if !ok || !isStr || strings.TrimSpace(s) == "" {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q must be a non-empty string", sKey)
+		}
+	}
+	for _, iKey := range []string{"seed", "case_count"} {
+		v, ok := rawM[iKey]
+		num, isNum := v.(json.Number)
+		if !ok || !isNum {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q must be an integer", iKey)
+		}
+		if _, ierr := num.Int64(); ierr != nil {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q invalid integer: %w", iKey, ierr)
+		}
+	}
+	if _, ok := rawM["resolved_revisions"].(map[string]any); !ok {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json resolved_revisions must be an object")
+	}
+	if _, ok := rawM["class_counts"].(map[string]any); !ok {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json class_counts must be an object")
+	}
+
 	var m model.PackManifest
-	if err := json.Unmarshal(mBytes, &m); err != nil {
+	if err := decodeStrictJSON(mBytes, &m); err != nil {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid MANIFEST.json: %w", err)
 	}
 	if m.Schema != "cofferpresser/pack-manifest/v0" {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid pack manifest schema %q", m.Schema)
 	}
-	if strings.TrimSpace(m.PackID) == "" || strings.TrimSpace(m.PurposeProfileID) == "" || strings.TrimSpace(m.VectorsFile) == "" {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: empty pack_id, purpose_profile_id, or vectors_file")
+	if m.PackTier != "full-qualification" && m.PackTier != "curated-candidate" {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid pack_tier %q", m.PackTier)
+	}
+	if m.Suite != "ed25519" {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: unsupported suite %q", m.Suite)
+	}
+	if !isSHA256Prefixed(m.PurposeProfileSHA256) || !isSHA256Prefixed(m.UpstreamProvenanceSHA256) || !isSHA256Prefixed(m.VectorsSHA256) || !isSHA256Prefixed(m.PackSHA256) {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed sha256 digest field in MANIFEST.json")
+	}
+	if len(m.ResolvedRevisions) == 0 {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: empty resolved_revisions in MANIFEST.json")
+	}
+	for _, rev := range m.ResolvedRevisions {
+		if !isSHA256Prefixed(rev) {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid revision digest %q in MANIFEST.json", rev)
+		}
 	}
 	if m.CaseCount < 1 {
 		return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: pack case_count must be >= 1, got %d", m.CaseCount)
@@ -1286,7 +1355,7 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 			continue
 		}
 		var v model.PackVector
-		if err := json.Unmarshal(line, &v); err != nil {
+		if err := decodeStrictJSON(line, &v); err != nil {
 			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed vector JSON: %w", err)
 		}
 		if strings.TrimSpace(v.CaseID) == "" || strings.TrimSpace(v.CaseClass) == "" {
@@ -1305,8 +1374,8 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 		if v.ExpectedDisposition != "accepted" && v.ExpectedDisposition != "rejected" && v.ExpectedDisposition != "unsupported" {
 			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: case %s invalid expected_disposition %q", v.CaseID, v.ExpectedDisposition)
 		}
-		if v.ExpectedDisposition == "rejected" && (v.ExpectedRefusalCode == "" || strings.Contains(v.ExpectedRefusalCode, " ")) {
-			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: negative case %s lacks single exact refusal code", v.CaseID)
+		if (v.ExpectedDisposition == "rejected" || v.ExpectedDisposition == "unsupported") && (v.ExpectedRefusalCode == "" || strings.Contains(v.ExpectedRefusalCode, " ")) {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: non-accepted case %s lacks single exact refusal code", v.CaseID)
 		}
 		if v.ExpectedDisposition == "accepted" && v.ExpectedRefusalCode != "" {
 			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: accepted case %s cannot specify expected_refusal_code", v.CaseID)

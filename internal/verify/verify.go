@@ -27,6 +27,49 @@ type Options struct {
 	RequirePass            bool
 }
 
+func decodeStrictJSONVerify(data []byte, dst any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if dec.More() {
+		return fmt.Errorf("unexpected trailing JSON data")
+	}
+	return nil
+}
+
+func requireRawString(m map[string]any, key string) (string, bool) {
+	v, exists := m[key]
+	if !exists || v == nil {
+		return "", false
+	}
+	s, ok := v.(string)
+	return s, ok
+}
+
+func requireRawBool(m map[string]any, key string) bool {
+	v, exists := m[key]
+	if !exists || v == nil {
+		return false
+	}
+	_, ok := v.(bool)
+	return ok
+}
+
+func requireRawInt(m map[string]any, key string) bool {
+	v, exists := m[key]
+	if !exists || v == nil {
+		return false
+	}
+	num, ok := v.(json.Number)
+	if !ok {
+		return false
+	}
+	_, err := num.Int64()
+	return err == nil
+}
+
 type LoadedRun struct {
 	Manifest          model.RunManifest
 	ManifestSHA256    string
@@ -62,19 +105,27 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		originAuth = true
 	}
 
+	rawDec := json.NewDecoder(bytes.NewReader(rmBytes))
+	rawDec.UseNumber()
 	var rawRM map[string]any
-	if err := json.Unmarshal(rmBytes, &rawRM); err != nil || rawRM == nil {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
+	if err := rawDec.Decode(&rawRM); err != nil || rawRM == nil {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %v", err)
 	}
+	for _, topStrKey := range []string{"schema", "run_id", "harness_version", "status", "pack_id", "pack_sha256", "purpose_profile_id", "purpose_profile_sha256", "observations_file", "observations_sha256"} {
+		if s, ok := requireRawString(rawRM, topStrKey); !ok || strings.TrimSpace(s) == "" {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: field %q must be a non-empty string", topStrKey)
+		}
+	}
+	if _, ok := rawRM["resolved_revisions"].(map[string]any); !ok {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: resolved_revisions must be an object")
+	}
+
 	var rm model.RunManifest
-	if err := json.Unmarshal(rmBytes, &rm); err != nil {
+	if err := decodeStrictJSONVerify(rmBytes, &rm); err != nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
 	}
 	if rm.Schema != "cofferpresser/run-manifest/v0" {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: invalid run manifest schema %q", rm.Schema)
-	}
-	if strings.TrimSpace(rm.RunID) == "" || strings.TrimSpace(rm.HarnessVersion) == "" || strings.TrimSpace(rm.ObservationsFile) == "" {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: missing required run_id, harness_version, or observations_file")
 	}
 	if rm.PackSHA256 != pm.PackSHA256 || rm.PackID != pm.PackID {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("pack-run-authority-mismatch: run recorded (%s, %s) != caller pack (%s, %s)", rm.PackID, rm.PackSHA256, pm.PackID, pm.PackSHA256)
@@ -89,9 +140,14 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	if !okBudgets || rawBudgets == nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: missing budgets object")
 	}
-	for _, reqBudgetKey := range []string{"per_case_timeout_ms", "session_timeout_ms", "max_frame_bytes", "max_stderr_bytes", "process_group_kill", "strict_env_allowlist"} {
-		if _, present := rawBudgets[reqBudgetKey]; !present {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets missing required field %q", reqBudgetKey)
+	for _, intBudgetKey := range []string{"per_case_timeout_ms", "session_timeout_ms", "max_frame_bytes", "max_stderr_bytes"} {
+		if !requireRawInt(rawBudgets, intBudgetKey) {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets.%s must be a non-null integer", intBudgetKey)
+		}
+	}
+	for _, boolBudgetKey := range []string{"memory_enforced", "process_group_kill", "strict_env_allowlist"} {
+		if !requireRawBool(rawBudgets, boolBudgetKey) {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets.%s must be a non-null boolean", boolBudgetKey)
 		}
 	}
 	if rm.Budgets.PerCaseTimeoutMs <= 0 || rm.Budgets.SessionTimeoutMs <= 0 ||
@@ -105,17 +161,25 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	}
 	for idx, rawSub := range rawSubs {
 		subMap, ok := rawSub.(map[string]any)
-		if !ok {
+		if !ok || subMap == nil {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d] is not an object", idx)
 		}
-		for _, reqSubKey := range []string{"subject_id", "subject_role", "requested_mode", "selected_mode", "binary_sha256_before", "binary_sha256_after", "exit_code", "timed_out", "containment_passed"} {
-			if _, present := subMap[reqSubKey]; !present {
-				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d] missing required field %q", idx, reqSubKey)
+		for _, reqStrKey := range []string{"subject_id", "subject_role", "requested_mode", "selected_mode", "binary_sha256_before", "binary_sha256_after", "memory_containment"} {
+			if _, okStr := requireRawString(subMap, reqStrKey); !okStr {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].%s must be a non-null string", idx, reqStrKey)
+			}
+		}
+		if !requireRawInt(subMap, "exit_code") {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].exit_code must be a non-null integer", idx)
+		}
+		for _, reqBoolKey := range []string{"timed_out", "containment_passed", "stderr_truncated"} {
+			if !requireRawBool(subMap, reqBoolKey) {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].%s must be a non-null boolean", idx, reqBoolKey)
 			}
 		}
 	}
 
-	// Validate unique subject IDs, closed subject_role enum, and internal containment consistency.
+	// Validate unique subject IDs, closed subject_role & memory_containment enums, and internal containment consistency.
 	knownSubjects := make(map[string]model.SubjectRunRecord, len(rm.Subjects))
 	for _, sub := range rm.Subjects {
 		if strings.TrimSpace(sub.SubjectKey) == "" {
@@ -126,6 +190,13 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		}
 		if sub.SubjectRole != "qualification" && sub.SubjectRole != "migration-baseline" {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("invalid-subject-role: subject %q has invalid subject_role %q", sub.SubjectKey, sub.SubjectRole)
+		}
+		wantMem := "unavailable"
+		if rm.Budgets.MemoryEnforced {
+			wantMem = "enforced"
+		}
+		if sub.MemoryContainment != wantMem {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subject %q memory_containment %q != %q", sub.SubjectKey, sub.MemoryContainment, wantMem)
 		}
 		derivedContained := !sub.TimedOut &&
 			sub.Signal == "" &&
@@ -148,7 +219,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("read roster %s: %w", opts.RosterPath, rerr)
 		}
 		var roster model.ExpectedRoster
-		if jerr := json.Unmarshal(rb, &roster); jerr != nil || roster.Schema != "cofferpresser/expected-roster/v0" {
+		if jerr := decodeStrictJSONVerify(rb, &roster); jerr != nil || roster.Schema != "cofferpresser/expected-roster/v0" || len(roster.Subjects) == 0 {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("invalid expected roster %s", opts.RosterPath)
 		}
 		if len(roster.Subjects) != len(rm.Subjects) {
@@ -191,7 +262,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 			continue
 		}
 		var ob model.CaseObservation
-		if err := json.Unmarshal(line, &ob); err != nil {
+		if err := decodeStrictJSONVerify(line, &ob); err != nil {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: malformed observation JSON: %w", err)
 		}
 		if _, knownSub := knownSubjects[ob.SubjectKey]; !knownSub {
@@ -404,10 +475,15 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 	}
 	contSubjects := make([]map[string]any, 0, len(vrep.Subjects))
 	allSupervisionPassed := true
+	allBinaryParityOK := len(loaded.Manifest.Subjects) > 0
 	for i, s := range loaded.Manifest.Subjects {
 		sv := vrep.Subjects[i]
 		if !sv.ContainmentPassed {
 			allSupervisionPassed = false
+		}
+		binParity := s.BinarySHA256Before != "" && s.BinarySHA256Before == s.BinarySHA256After
+		if !binParity {
+			allBinaryParityOK = false
 		}
 		contSubjects = append(contSubjects, map[string]any{
 			"subject_id":           s.SubjectKey,
@@ -415,7 +491,7 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 			"memory_containment":   memStatus,
 			"binary_sha256_before": s.BinarySHA256Before,
 			"binary_sha256_after":  s.BinarySHA256After,
-			"binary_parity":        s.BinarySHA256Before == s.BinarySHA256After,
+			"binary_parity":        binParity,
 			"exit_code":            s.ExitCode,
 			"signal":               s.Signal,
 			"timed_out":            s.TimedOut,
@@ -437,7 +513,7 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 			"frame_size_cap":       enforcedStr(loaded.Manifest.Budgets.MaxFrameBytes > 0),
 			"process_group_kill":   enforcedStr(loaded.Manifest.Budgets.ProcessGroupKill),
 			"strict_env_allowlist": enforcedStr(loaded.Manifest.Budgets.StrictEnvAllowlist),
-			"binary_digest_parity": enforcedStr(allSupervisionPassed),
+			"binary_digest_parity": enforcedStr(allBinaryParityOK),
 			"memory":               memStatus,
 		},
 		"budgets":  loaded.Manifest.Budgets,
