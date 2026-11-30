@@ -1,0 +1,93 @@
+package main
+
+import (
+	"encoding/hex"
+	"fmt"
+	"testing"
+)
+
+const (
+	rfcTest1PK  = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+	rfcTest1Sig = "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+	identityHex = "0100000000000000000000000000000000000000000000000000000000000000"
+	offCurveHex = "0200000000000000000000000000000000000000000000000000000000000000"
+)
+
+func TestEvaluateCaseStrictAndMigrationModes(t *testing.T) {
+	// 1. Valid RFC 8032 Test 1 accepted across all 3 modes
+	for _, m := range []string{modeStrict, modeStdlib, modeZIP215} {
+		resp := evaluateCase(m, caseRequest{
+			Seq:                 1,
+			CaseID:              "rfc-test-1",
+			CaseLayer:           "L1",
+			Operation:           "verify-detached",
+			ProofSuiteID:        acceptedSuite,
+			KeyRepresentationID: acceptedKeyRep,
+			PublicKeyHex:        rfcTest1PK,
+			TranscriptHex:       "",
+			SignatureHex:        rfcTest1Sig,
+		})
+		if resp.Disposition != "accepted" {
+			t.Fatalf("mode %s rejected valid RFC 8032 KAT: %+v", m, resp)
+		}
+	}
+
+	// 2. Small-order A=I, R=I, S=0 rejected by strict (key-malformed), accepted by stdlib & zip215
+	zeroScalar := "0000000000000000000000000000000000000000000000000000000000000000"
+	reqSmallA := caseRequest{
+		Seq:                 2,
+		CaseID:              "small-a",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		ProofSuiteID:        acceptedSuite,
+		KeyRepresentationID: acceptedKeyRep,
+		PublicKeyHex:        identityHex,
+		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
+		SignatureHex:        identityHex + zeroScalar,
+	}
+	if r := evaluateCase(modeStrict, reqSmallA); r.Disposition != "rejected" || r.RefusalCode != "key-malformed" {
+		t.Fatalf("strict failed to reject small-order A with key-malformed: %+v", r)
+	}
+	if r := evaluateCase(modeStdlib, reqSmallA); r.Disposition != "accepted" {
+		t.Fatalf("stdlib expected to accept A=I,R=I,S=0: %+v", r)
+	}
+	if r := evaluateCase(modeZIP215, reqSmallA); r.Disposition != "accepted" {
+		t.Fatalf("zip215 expected to accept A=I,R=I,S=0: %+v", r)
+	}
+
+	// 3. decode-public-key rejects off-curve y=2 across all 3 modes (including ZIP-215)
+	for _, m := range []string{modeStrict, modeStdlib, modeZIP215} {
+		r := evaluateCase(m, caseRequest{
+			Seq:                 3,
+			CaseID:              "decode-off-curve",
+			CaseLayer:           "L1",
+			Operation:           "decode-public-key",
+			KeyRepresentationID: acceptedKeyRep,
+			PublicKeyHex:        offCurveHex,
+		})
+		if r.Disposition != "rejected" || r.RefusalCode != "key-malformed" {
+			t.Fatalf("mode %s failed to reject off-curve decode-public-key: %+v", m, r)
+		}
+	}
+
+	// 4. L2 envelope omitting signed public_key_digest is rejected even when sideband digest matches
+	pkBytes, _ := hex.DecodeString(rfcTest1PK)
+	validDig := computePublicKeyDigest(acceptedKeyRep, pkBytes)
+	envNoDig := fmt.Sprintf(`{"domain":"3leaps.identity-evidence.evaluator.v0","key_representation_id":%q,"payload":{"fixture_only":true},"proof_suite_id":%q}`, acceptedKeyRep, acceptedSuite)
+	rL2 := evaluateCase(modeStrict, caseRequest{
+		Seq:                 4,
+		CaseID:              "l2-missing-signed-digest",
+		CaseLayer:           "L2",
+		Operation:           "verify-detached",
+		ProofSuiteID:        acceptedSuite,
+		KeyRepresentationID: acceptedKeyRep,
+		ExpectedDomain:      "3leaps.identity-evidence.evaluator.v0",
+		PublicKeyHex:        rfcTest1PK,
+		PublicKeyDigest:     validDig,
+		TranscriptHex:       hex.EncodeToString([]byte(envNoDig)),
+		SignatureHex:        rfcTest1Sig,
+	})
+	if rL2.Disposition != "rejected" || rL2.RefusalCode != "public-key-digest-mismatch" {
+		t.Fatalf("expected public-key-digest-mismatch on missing signed digest, got: %+v", rL2)
+	}
+}

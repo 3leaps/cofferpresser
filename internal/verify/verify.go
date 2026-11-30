@@ -62,9 +62,19 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		originAuth = true
 	}
 
+	var rawRM map[string]any
+	if err := json.Unmarshal(rmBytes, &rawRM); err != nil || rawRM == nil {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
+	}
 	var rm model.RunManifest
 	if err := json.Unmarshal(rmBytes, &rm); err != nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
+	}
+	if rm.Schema != "cofferpresser/run-manifest/v0" {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: invalid run manifest schema %q", rm.Schema)
+	}
+	if strings.TrimSpace(rm.RunID) == "" || strings.TrimSpace(rm.HarnessVersion) == "" || strings.TrimSpace(rm.ObservationsFile) == "" {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: missing required run_id, harness_version, or observations_file")
 	}
 	if rm.PackSHA256 != pm.PackSHA256 || rm.PackID != pm.PackID {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("pack-run-authority-mismatch: run recorded (%s, %s) != caller pack (%s, %s)", rm.PackID, rm.PackSHA256, pm.PackID, pm.PackSHA256)
@@ -74,6 +84,35 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	}
 	if len(rm.Subjects) == 0 {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: run contains zero subjects")
+	}
+	rawBudgets, okBudgets := rawRM["budgets"].(map[string]any)
+	if !okBudgets || rawBudgets == nil {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: missing budgets object")
+	}
+	for _, reqBudgetKey := range []string{"per_case_timeout_ms", "session_timeout_ms", "max_frame_bytes", "max_stderr_bytes", "process_group_kill", "strict_env_allowlist"} {
+		if _, present := rawBudgets[reqBudgetKey]; !present {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets missing required field %q", reqBudgetKey)
+		}
+	}
+	if rm.Budgets.PerCaseTimeoutMs <= 0 || rm.Budgets.SessionTimeoutMs <= 0 ||
+		rm.Budgets.MaxFrameBytes <= 0 || rm.Budgets.MaxStderrBytes <= 0 ||
+		!rm.Budgets.ProcessGroupKill || !rm.Budgets.StrictEnvAllowlist {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: run supervision budgets disabled or non-positive")
+	}
+	rawSubs, okSubs := rawRM["subjects"].([]any)
+	if !okSubs || len(rawSubs) != len(rm.Subjects) {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: malformed subjects array")
+	}
+	for idx, rawSub := range rawSubs {
+		subMap, ok := rawSub.(map[string]any)
+		if !ok {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d] is not an object", idx)
+		}
+		for _, reqSubKey := range []string{"subject_id", "subject_role", "requested_mode", "selected_mode", "binary_sha256_before", "binary_sha256_after", "exit_code", "timed_out", "containment_passed"} {
+			if _, present := subMap[reqSubKey]; !present {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d] missing required field %q", idx, reqSubKey)
+			}
+		}
 	}
 
 	// Validate unique subject IDs, closed subject_role enum, and internal containment consistency.
@@ -246,6 +285,33 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 				}
 				continue
 			}
+			if ob.FaultCode != "" {
+				if sub.ContainmentPassed {
+					return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf(
+						"contradictory-run-manifest: subject %q claims containment_passed=true despite observation fault %q on case %s",
+						sub.SubjectKey, ob.FaultCode, vec.CaseID,
+					)
+				}
+				if sv.ContainmentPassed {
+					sv.ContainmentPassed = false
+				}
+				allContainmentOK = false
+				sv.FailedCases++
+				sv.ClassFailCounts[vec.CaseClass]++
+				diags = append(diags, model.Diagnostic{
+					Code:       ob.FaultCode,
+					SubjectKey: sub.SubjectKey,
+					CaseID:     vec.CaseID,
+					Message:    ob.Detail,
+				})
+				continue
+			}
+			if ob.Disposition != "accepted" && ob.Disposition != "rejected" && ob.Disposition != "unsupported" {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf(
+					"evidence-digest-mismatch: observation (%s, %s) has invalid disposition %q",
+					sub.SubjectKey, vec.CaseID, ob.Disposition,
+				)
+			}
 			if ob.Disposition == "unsupported" {
 				sv.UnsupportedCases++
 			}
@@ -262,14 +328,14 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 			}
 		}
 
-		sv.CorrectnessPassed = sv.FailedCases == 0 && sv.MissingCases == 0 && sv.ContainmentPassed
+		sv.CorrectnessPassed = sv.TotalCases > 0 && sv.FailedCases == 0 && sv.MissingCases == 0 && sv.ContainmentPassed
 		if isQualTarget && !sv.CorrectnessPassed {
 			allQualCorrect = false
 		}
 		verdicts = append(verdicts, sv)
 	}
 
-	qualPassed := qualSubjectCount > 0 && allQualCorrect && allContainmentOK
+	qualPassed := len(vectors) > 0 && qualSubjectCount > 0 && allQualCorrect && allContainmentOK
 	report := model.VerifyReport{
 		Schema:                 "cofferpresser/verify-report/v0",
 		EvidenceValid:          true,
@@ -356,16 +422,22 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 			"protocol_fault_code":  s.ProtocolFaultCode,
 		})
 	}
+	enforcedStr := func(ok bool) string {
+		if ok {
+			return "enforced"
+		}
+		return "disabled"
+	}
 	containmentAxis := map[string]any{
 		"supervision_passed": allSupervisionPassed,
 		"memory_containment": memStatus,
 		"overall_note":       "Wall-clock, 256 KiB frame cap, process-group termination, strict env allowlist, and binary SHA-256 parity enforced; memory ceiling enforcement is unavailable (run remains uncontained on memory).",
 		"dimensions": map[string]string{
-			"wall_clock_timeout":   "enforced",
-			"frame_size_cap":       "enforced",
-			"process_group_kill":   "enforced",
-			"strict_env_allowlist": "enforced",
-			"binary_digest_parity": "enforced",
+			"wall_clock_timeout":   enforcedStr(loaded.Manifest.Budgets.PerCaseTimeoutMs > 0 && loaded.Manifest.Budgets.SessionTimeoutMs > 0),
+			"frame_size_cap":       enforcedStr(loaded.Manifest.Budgets.MaxFrameBytes > 0),
+			"process_group_kill":   enforcedStr(loaded.Manifest.Budgets.ProcessGroupKill),
+			"strict_env_allowlist": enforcedStr(loaded.Manifest.Budgets.StrictEnvAllowlist),
+			"binary_digest_parity": enforcedStr(allSupervisionPassed),
 			"memory":               memStatus,
 		},
 		"budgets":  loaded.Manifest.Budgets,
@@ -384,15 +456,19 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 					label += ":" + ob.RefusalCode
 				}
 				outcomes[s.SubjectKey] = label
-				distinct[ob.Disposition] = true
+				distinct[label] = true
 			}
 		}
 		if len(distinct) > 1 {
 			classDivCounts[vec.CaseClass]++
+			strictExp := vec.ExpectedDisposition
+			if vec.ExpectedRefusalCode != "" {
+				strictExp += ":" + vec.ExpectedRefusalCode
+			}
 			divergentCases = append(divergentCases, map[string]any{
 				"case_id":         vec.CaseID,
 				"case_class":      vec.CaseClass,
-				"strict_expected": vec.ExpectedDisposition + ":" + vec.ExpectedRefusalCode,
+				"strict_expected": strictExp,
 				"observed_by_sub": outcomes,
 			})
 		}

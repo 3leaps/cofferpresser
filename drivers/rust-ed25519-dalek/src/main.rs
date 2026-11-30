@@ -633,3 +633,106 @@ fn main() {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RFC_TEST1_PK: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+    const RFC_TEST1_SIG: &str = "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b";
+    const IDENTITY_HEX: &str = "0100000000000000000000000000000000000000000000000000000000000000";
+    const OFF_CURVE_HEX: &str = "0200000000000000000000000000000000000000000000000000000000000000";
+
+    fn base_req() -> CaseRequest {
+        CaseRequest {
+            seq: 1,
+            case_id: "test".to_string(),
+            case_layer: "L1".to_string(),
+            operation: "verify-detached".to_string(),
+            proof_suite_id: ACCEPTED_SUITE.to_string(),
+            key_representation_id: ACCEPTED_KEY_REP.to_string(),
+            expected_domain: String::new(),
+            public_key_hex: RFC_TEST1_PK.to_string(),
+            public_key_digest: String::new(),
+            transcript_hex: String::new(),
+            signature_hex: RFC_TEST1_SIG.to_string(),
+            iterations: 1,
+        }
+    }
+
+    #[test]
+    fn rfc8032_test1_accepted_in_strict_and_default() {
+        for mode in [MODE_STRICT, MODE_DALEK_DEFAULT] {
+            let resp = evaluate_case(mode, base_req());
+            assert_eq!(resp.disposition, "accepted");
+        }
+    }
+
+    #[test]
+    fn small_order_pubkey_rejected_strict_accepted_default() {
+        let mut req = base_req();
+        req.public_key_hex = IDENTITY_HEX.to_string();
+        req.transcript_hex = hex::encode(b"Zcash");
+        req.signature_hex = format!(
+            "{IDENTITY_HEX}0000000000000000000000000000000000000000000000000000000000000000"
+        );
+        let strict_resp = evaluate_case(MODE_STRICT, req);
+        assert_eq!(strict_resp.disposition, "rejected");
+        assert_eq!(strict_resp.refusal_code, Some("key-malformed"));
+
+        let mut req2 = base_req();
+        req2.public_key_hex = IDENTITY_HEX.to_string();
+        req2.transcript_hex = hex::encode(b"Zcash");
+        req2.signature_hex = format!(
+            "{IDENTITY_HEX}0000000000000000000000000000000000000000000000000000000000000000"
+        );
+        let def_resp = evaluate_case(MODE_DALEK_DEFAULT, req2);
+        assert_eq!(def_resp.disposition, "accepted");
+    }
+
+    #[test]
+    fn decode_pubkey_rejects_off_curve_and_l2_binds_signed_fields() {
+        let mut req = base_req();
+        req.operation = "decode-public-key".to_string();
+        req.proof_suite_id.clear();
+        req.public_key_hex = OFF_CURVE_HEX.to_string();
+        req.signature_hex.clear();
+        for mode in [MODE_STRICT, MODE_DALEK_DEFAULT] {
+            let r = evaluate_case(
+                mode,
+                CaseRequest {
+                    seq: req.seq,
+                    case_id: req.case_id.clone(),
+                    case_layer: req.case_layer.clone(),
+                    operation: req.operation.clone(),
+                    proof_suite_id: req.proof_suite_id.clone(),
+                    key_representation_id: req.key_representation_id.clone(),
+                    expected_domain: String::new(),
+                    public_key_hex: req.public_key_hex.clone(),
+                    public_key_digest: String::new(),
+                    transcript_hex: String::new(),
+                    signature_hex: String::new(),
+                    iterations: 1,
+                },
+            );
+            assert_eq!(r.disposition, "rejected");
+            assert_eq!(r.refusal_code, Some("key-malformed"));
+        }
+
+        let pk_vec = hex::decode(RFC_TEST1_PK).unwrap();
+        let mut pk_arr = [0u8; 32];
+        pk_arr.copy_from_slice(&pk_vec);
+        let dig = compute_public_key_digest(ACCEPTED_KEY_REP, &pk_arr);
+        let env_missing_dig = format!(
+            r#"{{"domain":"3leaps.identity-evidence.evaluator.v0","key_representation_id":"{ACCEPTED_KEY_REP}","payload":{{"fixture_only":true}},"proof_suite_id":"{ACCEPTED_SUITE}"}}"#
+        );
+        let mut l2 = base_req();
+        l2.case_layer = "L2".to_string();
+        l2.expected_domain = "3leaps.identity-evidence.evaluator.v0".to_string();
+        l2.public_key_digest = dig;
+        l2.transcript_hex = hex::encode(env_missing_dig.as_bytes());
+        let r_l2 = evaluate_case(MODE_STRICT, l2);
+        assert_eq!(r_l2.disposition, "rejected");
+        assert_eq!(r_l2.refusal_code, Some("public-key-digest-mismatch"));
+    }
+}

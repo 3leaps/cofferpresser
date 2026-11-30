@@ -41,8 +41,9 @@ lint: ## Run Go vet, Rust clippy (-D warnings), dependency boundary, and naming 
 	bash scripts/check-dep-boundary.sh
 	bash scripts/check-no-bare-coffer.sh
 
-test: ## Run Go unit tests, Rust driver tests, and release-tag guard script tests
+test: ## Run Go unit tests, Go/Rust driver unit tests, and release-tag guard script tests
 	CGO_ENABLED=0 go test -v ./...
+	cd drivers/go-ed25519 && CGO_ENABLED=0 go test -v ./...
 	cd drivers/rust-ed25519-dalek && cargo test --locked
 	bash scripts/release-guard-tag-input.test.sh
 
@@ -53,7 +54,7 @@ hygiene-check: ## Run decernor artifact scan, gitleaks, and public-surface path 
 	bash scripts/check-key-hygiene.sh
 
 check: fmt-check lint build test verify-controls hygiene-check ## Run full non-mutating quality, verification, and hygiene gate
-	python3 scripts/check-schemas.py
+	python3 scripts/check-schemas.py --require-cli
 	@RUN_SHA="$$(tr -d '[:space:]' < runs/wave1-ed25519-v0.run-manifest-sha256)"; \
 	"$(BIN_DIR)/cofferpresser" verify \
 		--pack "$(CURDIR)/packs/ed25519-wave1-full" \
@@ -61,6 +62,28 @@ check: fmt-check lint build test verify-controls hygiene-check ## Run full non-m
 		--run "$(CURDIR)/runs/wave1-ed25519-v0" \
 		--run-manifest-sha256 "$$RUN_SHA" \
 		--require-pass >/dev/null
+	@LIVE_TMP="$$(mktemp -d)"; trap 'rm -rf "$$LIVE_TMP"' EXIT; \
+	LIVE_JSON="$$("$(BIN_DIR)/cofferpresser" run \
+		--run-id live-gate-check \
+		--pack "$(CURDIR)/packs/identity-evidence-v0-ed25519" \
+		--subject "rust-dalek-strict=$(DRV_DIR)/rust-ed25519-dalek:ed25519-rfc8032-strict" \
+		--subject "go-ed25519-strict=$(DRV_DIR)/go-ed25519:ed25519-rfc8032-strict" \
+		--migration-subject "go-stdlib=$(DRV_DIR)/go-ed25519:ed25519-go-stdlib" \
+		--migration-subject "rust-dalek-default=$(DRV_DIR)/rust-ed25519-dalek:ed25519-dalek-default" \
+		--migration-subject "go-zip215=$(DRV_DIR)/go-ed25519:ed25519-zip215" \
+		--out "$$LIVE_TMP/run")"; \
+	LIVE_SHA="$$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["run_manifest_sha256"])' "$$LIVE_JSON")"; \
+	"$(BIN_DIR)/cofferpresser" verify \
+		--pack "$(CURDIR)/packs/identity-evidence-v0-ed25519" \
+		--roster "$(CURDIR)/config/profiles/ed25519/wave1-roster.v0.json" \
+		--run "$$LIVE_TMP/run" \
+		--run-manifest-sha256 "$$LIVE_SHA" \
+		--require-pass >/dev/null; \
+	"$(BIN_DIR)/cofferpresser" author-receipt \
+		--pack "$(CURDIR)/packs/identity-evidence-v0-ed25519" \
+		--driver-a "$(DRV_DIR)/rust-ed25519-dalek" \
+		--driver-b "$(DRV_DIR)/go-ed25519" \
+		--out "$$LIVE_TMP/receipt.json" >/dev/null
 	"$(BIN_DIR)/cofferpresser" validate --pack "$(CURDIR)/packs/identity-evidence-v0-ed25519" >/dev/null
 	"$(BIN_DIR)/cofferpresser" validate --pack "$(CURDIR)/packs/ed25519-wave1-full" >/dev/null
 	@echo "ALL GATES PASSED (make check)"

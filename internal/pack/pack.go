@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/3leaps/canonprims/canon"
 	"github.com/3leaps/cofferpresser/internal/containment"
@@ -158,33 +159,52 @@ type wycheproofDoc struct {
 	} `json:"testGroups"`
 }
 
-// dualEncodeJCS runs BOTH 3leaps/canonprims (Encoder A) and scripts/jcs_encoder_py.py (Encoder B)
-// and requires exact byte-for-byte identity.
+// DualEncodeJCS runs BOTH 3leaps/canonprims (Encoder A) and scripts/jcs_encoder_py.py (Encoder B)
+// under bounded subprocess supervision and requires exact byte-for-byte identity.
 func DualEncodeJCS(rawJSON []byte, pyScriptPath string) ([]byte, error) {
 	outA, err := canon.Canonicalize(canon.JCS, rawJSON, canon.DefaultLimits())
 	if err != nil {
 		return nil, fmt.Errorf("canonprims JCS failed: %w", err)
 	}
-	cmd := exec.Command("python3", pyScriptPath)
-	cmd.Stdin = bytes.NewReader(rawJSON)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("python JCS encoder failed: %v (%s)", err, stderr.String())
+	pyBin, err := exec.LookPath("python3")
+	if err != nil {
+		return nil, fmt.Errorf("locate python3 for JCS encoder: %w", err)
 	}
-	outB := stdout.Bytes()
+	absScript, err := filepath.Abs(pyScriptPath)
+	if err != nil {
+		return nil, err
+	}
+	tmpDir, err := os.MkdirTemp("", "cofferpresser-jcs-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmpDir)
+	maxOut := len(rawJSON)*2 + containment.DefaultMaxFrameBytes
+	outB, err := containment.RunBoundedCommand(
+		tmpDir,
+		[]string{"HOME=" + tmpDir, "TMPDIR=" + tmpDir, "LC_ALL=C", "PYTHONUTF8=1"},
+		pyBin,
+		[]string{absScript},
+		rawJSON,
+		maxOut,
+		containment.DefaultMaxStderrBytes,
+		5*time.Second,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("python JCS encoder failed: %w", err)
+	}
 	if !bytes.Equal(outA, outB) {
 		return nil, fmt.Errorf("dual JCS encoder byte mismatch:\ncanonprims=%s\npython=%s", string(outA), string(outB))
 	}
 	return outA, nil
 }
 
-// dualScratchSign derives an ephemeral deterministic 32-byte seed strictly in memory inside an isolated
-// non-git scratch directory, invokes BOTH Go and Rust drivers with --scratch-sign, verifies byte-identical
-// (public_key_hex, signature_hex), and writes ZERO seed/private files anywhere.
+// dualScratchSignMode derives an ephemeral deterministic 32-byte seed strictly in memory inside an isolated
+// non-git physical scratch directory, invokes BOTH Go and Rust drivers under bounded process-group supervision,
+// verifies byte-identical (public_key_hex, signature_hex), and writes ZERO seed/private files anywhere.
 func dualScratchSignMode(scratchDir, goDriver, rustDriver, modeFlag string, seed uint64, label string, message []byte) (pubHex, sigHex string, err error) {
-	if err := containment.VerifyNotInsideGit(scratchDir); err != nil {
+	physScratch, err := containment.ResolveNonGitScratchDir(scratchDir)
+	if err != nil {
 		return "", "", err
 	}
 	var seedPreimage [8]byte
@@ -201,21 +221,27 @@ func dualScratchSignMode(scratchDir, goDriver, rustDriver, modeFlag string, seed
 	})
 
 	callSigner := func(binPath string) (string, string, error) {
-		cmd := exec.Command(binPath, modeFlag)
-		cmd.Dir = scratchDir
-		cmd.Env = []string{"HOME=" + scratchDir, "TMPDIR=" + scratchDir, "LC_ALL=C"}
-		cmd.Stdin = bytes.NewReader(reqBytes)
-		var outBuf, errBuf bytes.Buffer
-		cmd.Stdout = &outBuf
-		cmd.Stderr = &errBuf
-		if err := cmd.Run(); err != nil {
-			return "", "", fmt.Errorf("scratch-sign %s failed: %v (%s)", filepath.Base(binPath), err, errBuf.String())
+		if _, herr := containment.HashRegularExecutable(binPath); herr != nil {
+			return "", "", herr
+		}
+		outBytes, rerr := containment.RunBoundedCommand(
+			physScratch,
+			[]string{"HOME=" + physScratch, "TMPDIR=" + physScratch, "LC_ALL=C"},
+			binPath,
+			[]string{modeFlag},
+			reqBytes,
+			containment.DefaultMaxFrameBytes,
+			containment.DefaultMaxStderrBytes,
+			5*time.Second,
+		)
+		if rerr != nil {
+			return "", "", fmt.Errorf("scratch-sign %s failed: %w", filepath.Base(binPath), rerr)
 		}
 		var parsed struct {
 			PublicKeyHex string `json:"public_key_hex"`
 			SignatureHex string `json:"signature_hex"`
 		}
-		if err := json.Unmarshal(outBuf.Bytes(), &parsed); err != nil {
+		if err := json.Unmarshal(outBytes, &parsed); err != nil {
 			return "", "", err
 		}
 		return parsed.PublicKeyHex, parsed.SignatureHex, nil
@@ -323,6 +349,9 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		}
 		createdScratch = true
 	} else {
+		if err := containment.VerifyNotInsideGit(scratchRoot); err != nil {
+			return model.PackManifest{}, err
+		}
 		if err := os.MkdirAll(scratchRoot, 0o700); err != nil {
 			return model.PackManifest{}, err
 		}
@@ -330,8 +359,22 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 	if createdScratch {
 		defer os.RemoveAll(scratchRoot)
 	}
-	if err := containment.VerifyNotInsideGit(scratchRoot); err != nil {
+	physScratch, err := containment.ResolveNonGitScratchDir(scratchRoot)
+	if err != nil {
 		return model.PackManifest{}, err
+	}
+	scratchRoot = physScratch
+
+	if len(rfcDoc.Vectors) < 3 {
+		return model.PackManifest{}, fmt.Errorf("upstream rfc8032_kat_public.json requires >= 3 vectors, got %d", len(rfcDoc.Vectors))
+	}
+	for idx, kv := range rfcDoc.Vectors {
+		pkb, pkErr := hex.DecodeString(kv.PublicKeyHex)
+		sigb, sigErr := hex.DecodeString(kv.SignatureHex)
+		_, msgErr := hex.DecodeString(kv.MessageHex)
+		if kv.CaseID == "" || pkErr != nil || len(pkb) != 32 || sigErr != nil || len(sigb) != 64 || msgErr != nil {
+			return model.PackManifest{}, fmt.Errorf("upstream rfc8032 vector[%d] (%q) has invalid key/sig/msg hex or length", idx, kv.CaseID)
+		}
 	}
 
 	var vectors []model.PackVector
@@ -770,6 +813,43 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "proof-invalid",
 	})
 
+	// 11b. Standalone decode-public-key vectors (exercising op:decode-public-key across strict and migration modes)
+	add(model.PackVector{
+		CaseID:              "pos-decode-pubkey-rfc8032-test1",
+		CaseClass:           "POS-KAT-RFC8032",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "rfc8032-ed25519-public-kats",
+		SourceCaseRef:       "rfc8032-ed25519-test-1-pubkey",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        test1PK,
+		ExpectedDisposition: "accepted",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-off-curve",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "seeded-structural",
+		SourceCaseRef:       "decode-off-curve-y2",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519OffCurveHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-small-order-identity",
+		CaseClass:           "NEG-KEY-SMALL-ORDER",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "decode-identity-point",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519IdentityHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+	})
+
 	// 12. Layer-2 Canonical Transcript & Admission Vectors (Dual-JCS + Dual-Signer in non-git scratch dir)
 	type l2FixtureSpec struct {
 		caseID      string
@@ -1170,6 +1250,15 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 	if err := json.Unmarshal(mBytes, &m); err != nil {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid MANIFEST.json: %w", err)
 	}
+	if m.Schema != "cofferpresser/pack-manifest/v0" {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid pack manifest schema %q", m.Schema)
+	}
+	if strings.TrimSpace(m.PackID) == "" || strings.TrimSpace(m.PurposeProfileID) == "" || strings.TrimSpace(m.VectorsFile) == "" {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: empty pack_id, purpose_profile_id, or vectors_file")
+	}
+	if m.CaseCount < 1 {
+		return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: pack case_count must be >= 1, got %d", m.CaseCount)
+	}
 	recomputedPackSHA := computePackAuthoritySHA256(m)
 	if m.PackSHA256 != recomputedPackSHA {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: manifest pack_sha256 %s != recomputed %s", m.PackSHA256, recomputedPackSHA)
@@ -1187,6 +1276,8 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 	}
 
 	var vectors []model.PackVector
+	seenCases := make(map[string]bool)
+	recomputedClassCounts := make(map[string]int)
 	sc := bufio.NewScanner(bytes.NewReader(vBytes))
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -1198,16 +1289,44 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 		if err := json.Unmarshal(line, &v); err != nil {
 			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed vector JSON: %w", err)
 		}
+		if strings.TrimSpace(v.CaseID) == "" || strings.TrimSpace(v.CaseClass) == "" {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: empty case_id or case_class")
+		}
+		if seenCases[v.CaseID] {
+			return model.PackManifest{}, nil, fmt.Errorf("duplicate-case-id: duplicate vector case_id %q", v.CaseID)
+		}
+		seenCases[v.CaseID] = true
+		if v.CaseLayer != "L1" && v.CaseLayer != "L2" {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: case %s invalid case_layer %q", v.CaseID, v.CaseLayer)
+		}
+		if v.Operation != "verify-detached" && v.Operation != "decode-public-key" {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: case %s invalid operation %q", v.CaseID, v.Operation)
+		}
+		if v.ExpectedDisposition != "accepted" && v.ExpectedDisposition != "rejected" && v.ExpectedDisposition != "unsupported" {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: case %s invalid expected_disposition %q", v.CaseID, v.ExpectedDisposition)
+		}
 		if v.ExpectedDisposition == "rejected" && (v.ExpectedRefusalCode == "" || strings.Contains(v.ExpectedRefusalCode, " ")) {
 			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: negative case %s lacks single exact refusal code", v.CaseID)
 		}
+		if v.ExpectedDisposition == "accepted" && v.ExpectedRefusalCode != "" {
+			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: accepted case %s cannot specify expected_refusal_code", v.CaseID)
+		}
+		recomputedClassCounts[v.CaseClass]++
 		vectors = append(vectors, v)
 	}
 	if serr := sc.Err(); serr != nil {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: scanner error reading vectors: %w", serr)
 	}
-	if len(vectors) != m.CaseCount {
+	if len(vectors) < 1 || len(vectors) != m.CaseCount {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: case_count %d != %d lines", m.CaseCount, len(vectors))
+	}
+	if len(m.ClassCounts) != len(recomputedClassCounts) {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: manifest class_counts cardinality %d != actual %d", len(m.ClassCounts), len(recomputedClassCounts))
+	}
+	for cls, cnt := range recomputedClassCounts {
+		if m.ClassCounts[cls] != cnt {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: class_counts[%s]=%d != actual %d", cls, m.ClassCounts[cls], cnt)
+		}
 	}
 	return m, vectors, nil
 }
@@ -1427,7 +1546,10 @@ func AuthorReceipt(
 			if v.CaseClass == "NEG-KEY-SMALL-ORDER" && obsStdlib[i].Disposition == "accepted" {
 				stdlibSmallOrder = append(stdlibSmallOrder, v.CaseID)
 			}
-			if v.CaseClass == "NEG-KEY-SMALL-ORDER" && len(v.SignatureHex) == 128 && strings.HasPrefix(v.SignatureHex, ed25519BasepointHex) {
+			if v.CaseClass == "NEG-KEY-SMALL-ORDER" && v.Operation == "verify-detached" &&
+				knownSmallOrderPublicKeys[strings.ToLower(v.PublicKeyHex)] && !isNonCanonicalFieldHex(v.PublicKeyHex) &&
+				len(v.SignatureHex) == 128 && strings.HasPrefix(v.SignatureHex, ed25519BasepointHex) &&
+				obsStdlib[i].Disposition == "accepted" && obsDalekDef[i].Disposition == "accepted" && obsZip[i].Disposition == "accepted" {
 				nonSmallRSmallA = append(nonSmallRSmallA, v.CaseID)
 			}
 			if v.CaseClass == "NEG-SIG-SMALL-ORDER-R" && v.SourceID == "dual-oracle-small-r" &&

@@ -108,7 +108,10 @@ func runCLI(args []string) int {
 			return 3
 		}
 		if *format == "json" {
-			_ = emitJSON(manifest)
+			if err := emitJSON(manifest); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 		return 0
 
@@ -138,13 +141,16 @@ func runCLI(args []string) int {
 			return 3
 		}
 		if *format == "json" {
-			_ = emitJSON(map[string]any{
+			if err := emitJSON(map[string]any{
 				"valid":                  true,
 				"pack_id":                m.PackID,
 				"pack_sha256":            m.PackSHA256,
 				"purpose_profile_sha256": ppSHA,
 				"case_count":             len(vectors),
-			})
+			}); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 		return 0
 
@@ -217,7 +223,10 @@ func runCLI(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		_ = emitJSON(ledger)
+		if err := emitJSON(ledger); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 
 	case "author-receipt":
@@ -242,7 +251,10 @@ func runCLI(args []string) int {
 			fmt.Fprintf(os.Stderr, "author-receipt error: %v\n", err)
 			return 3
 		}
-		_ = emitJSON(rec)
+		if err := emitJSON(rec); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 
 	case "run":
@@ -296,7 +308,10 @@ func runCLI(args []string) int {
 			fmt.Fprintf(os.Stderr, "run error: %v\n", err)
 			return code
 		}
-		_ = emitJSON(receipt)
+		if err := emitJSON(receipt); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 
 	case "verify":
@@ -331,7 +346,10 @@ func runCLI(args []string) int {
 			return code
 		}
 		if *format == "json" {
-			_ = emitJSON(rep)
+			if err := emitJSON(rep); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 		return code
 
@@ -365,10 +383,16 @@ func runCLI(args []string) int {
 			return code
 		}
 		if *format == "markdown" {
-			fmt.Print(md)
+			if _, err := os.Stdout.WriteString(md); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 			return 0
 		}
-		_ = emitJSON(sum)
+		if err := emitJSON(sum); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 
 	default:

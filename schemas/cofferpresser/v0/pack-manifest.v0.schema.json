@@ -58,14 +58,20 @@
       "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "resolved_revisions": {
-      "type": "object"
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
     },
     "upstream_provenance_sha256": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "vectors_file": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "vectors_sha256": {
       "type": "string",
@@ -76,7 +82,12 @@
       "minimum": 1
     },
     "class_counts": {
-      "type": "object"
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
     },
     "pack_sha256": {
       "type": "string",

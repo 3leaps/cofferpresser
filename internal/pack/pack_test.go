@@ -53,4 +53,9 @@ func TestVerifyNotInsideGitRejectsRepoSubdirAndSymlink(t *testing.T) {
 	if err := containment.VerifyNotInsideGit(filepath.Join(symlinkIntoGit, "nonexistent-leaf")); err == nil {
 		t.Fatal("expected VerifyNotInsideGit to reject nonexistent child beneath symlink into git repository")
 	}
+	// Symlink + ".." traversal (external/link/../scratch where link -> repo/subdir) MUST also be rejected,
+	// because OS traversal enters repo/scratch rather than external/scratch.
+	if err := containment.VerifyNotInsideGit(symlinkIntoGit + "/../escaped-into-repo-parent"); err == nil {
+		t.Fatal("expected VerifyNotInsideGit to reject symlink/.. traversal entering git repository")
+	}
 }

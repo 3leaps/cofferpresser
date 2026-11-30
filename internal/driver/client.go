@@ -353,6 +353,18 @@ func RunSession(
 				})
 				break
 			}
+			if cresp.Disposition != "accepted" && cresp.Disposition != "rejected" && cresp.Disposition != "unsupported" {
+				abortFault("protocol-malformed-json", fmt.Sprintf("invalid case_response disposition %q", cresp.Disposition), false, true)
+				observations = append(observations, model.CaseObservation{
+					SubjectKey:      subjectKey,
+					Seq:             seq,
+					CaseID:          vec.CaseID,
+					ParentElapsedNs: parentNs,
+					FaultCode:       "protocol-malformed-json",
+					Detail:          "invalid disposition",
+				})
+				break
+			}
 			observations = append(observations, model.CaseObservation{
 				SubjectKey:      subjectKey,
 				Seq:             seq,
@@ -395,6 +407,17 @@ func RunSession(
 			rec.ProtocolFaultCode = "subject-timeout"
 			rec.ProtocolFaultMsg = "driver did not exit after goodbye within cleanup deadline"
 		}
+	}
+	if exitOut.WaitDelayExpired {
+		rec.ContainmentPassed = false
+		if rec.ProtocolFaultCode == "" {
+			rec.ProtocolFaultCode = "subject-descendant-pipe-leak"
+			rec.ProtocolFaultMsg = "driver descendant retained stdio pipes open past WaitDelay after leader exit"
+		}
+	} else if exitOut.WaitErr != "" && rec.ContainmentPassed {
+		rec.ContainmentPassed = false
+		rec.ProtocolFaultCode = "subject-wait-error"
+		rec.ProtocolFaultMsg = exitOut.WaitErr
 	}
 
 	// Classify genuine child signal crashes (SIGABRT, SIGSEGV, etc.) distinctly from parent-initiated SIGKILL.

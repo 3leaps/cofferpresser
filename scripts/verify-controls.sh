@@ -162,13 +162,34 @@ assert_exit_and_grep "CTRL-04b-oversize-frame" 5 "protocol-frame-oversize" \
 assert_exit_and_grep "CTRL-04c-mode-mismatch" 5 "protocol-mode-mismatch" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl04-mode" --require-pass
 
-# CTRL-05a: Intentional child crash (SIGABRT) -> verify --require-pass exits 5 subject-crashed-signal, summarize exits 0
+# CTRL-05a: Intentional child crash (SIGABRT) -> verify --require-pass exits 5 subject-crashed-signal with abort signal recorded, summarize exits 0
 "$bin" run --pack "$curated_pack" \
     --subject "crash=$fault_drv:ed25519-rfc8032-strict;-mode;sigabrt" \
     --out "$work/ctrl05-crash" >/dev/null
+python3 - "$work/ctrl05-crash/run-manifest.json" <<'PY'
+import json, pathlib, sys
+d = json.loads(pathlib.Path(sys.argv[1]).read_text())
+sig = d["subjects"][0].get("signal", "").lower()
+if "abort" not in sig and "abrt" not in sig:
+    raise SystemExit(f"expected abort signal in run-manifest, got {sig!r}")
+PY
 assert_exit_and_grep "CTRL-05a-sigabrt-crash" 5 "subject-crashed-signal" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-crash" --require-pass
 "$bin" summarize --pack "$curated_pack" --run "$work/ctrl05-crash" --format json >/dev/null
+
+# CTRL-05a2: Intentional child SIGKILL -> verify --require-pass exits 5 subject-crashed-signal with killed signal recorded
+"$bin" run --pack "$curated_pack" \
+    --subject "killed=$fault_drv:ed25519-rfc8032-strict;-mode;sigkill" \
+    --out "$work/ctrl05-sigkill" >/dev/null
+python3 - "$work/ctrl05-sigkill/run-manifest.json" <<'PY'
+import json, pathlib, sys
+d = json.loads(pathlib.Path(sys.argv[1]).read_text())
+sig = d["subjects"][0].get("signal", "").lower()
+if "kill" not in sig:
+    raise SystemExit(f"expected killed signal in run-manifest, got {sig!r}")
+PY
+assert_exit_and_grep "CTRL-05a2-sigkill-crash" 5 "subject-crashed-signal" \
+    "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-sigkill" --require-pass
 
 # CTRL-05b: Intentional child hang under 200ms timeout -> verify --require-pass exits 5 subject-timeout
 "$bin" run --pack "$curated_pack" --case-timeout-ms 200 \
@@ -177,12 +198,50 @@ assert_exit_and_grep "CTRL-05a-sigabrt-crash" 5 "subject-crashed-signal" \
 assert_exit_and_grep "CTRL-05b-timeout-hang" 5 "subject-timeout" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-hang" --require-pass
 
-# CTRL-05c: Child stops draining stdin pipe -> bounded write deadline triggers subject-timeout instead of parent deadlock
-"$bin" run --pack "$curated_pack" --case-timeout-ms 200 --session-timeout-ms 800 \
+# CTRL-05c: Child stops draining stdin while parent sends a ~700 KiB (> 64 KiB OS pipe buffer) request -> bounded write deadline triggers "stdin write timed out"
+mkdir -p "$work/big-pack"
+python3 - "$curated_pack/MANIFEST.json" "$curated_pack/vectors.ndjson" "$work/big-pack" "$repo_root/scripts/jcs_encoder_py.py" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+orig_m = json.loads(pathlib.Path(sys.argv[1]).read_text())
+first_vec = json.loads(pathlib.Path(sys.argv[2]).read_text().splitlines()[0])
+out_dir = pathlib.Path(sys.argv[3])
+py_jcs = sys.argv[4]
+
+# 700,000 hex chars (~700 KiB JSON request) exceeds macOS/Linux 64 KiB pipe buffer capacity on the first write while staying within the 1 MiB pack vector line cap.
+first_vec["case_id"] = "big-pipe-fill-case"
+first_vec["transcript_hex"] = "aa" * 350000
+vec_bytes = (json.dumps(first_vec, separators=(",", ":")) + "\n").encode("utf-8")
+(out_dir / "vectors.ndjson").write_bytes(vec_bytes)
+
+orig_m["pack_id"] = "ctrl05c-big-request"
+orig_m["vectors_sha256"] = "sha256:" + hashlib.sha256(vec_bytes).hexdigest()
+orig_m["case_count"] = 1
+orig_m["class_counts"] = {first_vec["case_class"]: 1}
+clone = dict(orig_m)
+clone["pack_sha256"] = ""
+canon = subprocess.check_output(["python3", py_jcs], input=json.dumps(clone).encode("utf-8"))
+orig_m["pack_sha256"] = "sha256:" + hashlib.sha256(canon).hexdigest()
+(out_dir / "MANIFEST.json").write_text(json.dumps(orig_m, indent=2) + "\n")
+PY
+"$bin" run --pack "$work/big-pack" --case-timeout-ms 250 --session-timeout-ms 800 \
     --subject "stall=$fault_drv:ed25519-rfc8032-strict;-mode;stdin-stall" \
     --out "$work/ctrl05-stall" >/dev/null
-assert_exit_and_grep "CTRL-05c-stdin-stall-timeout" 5 "subject-timeout" \
-    "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-stall" --require-pass
+python3 - "$work/ctrl05-stall/run-manifest.json" <<'PY'
+import json, pathlib, sys
+d = json.loads(pathlib.Path(sys.argv[1]).read_text())
+msg = d["subjects"][0].get("protocol_fault_msg", "")
+if msg != "stdin write timed out":
+    raise SystemExit(f"expected 'stdin write timed out', got {msg!r}")
+PY
+assert_exit_and_grep "CTRL-05c-blocked-stdin-write-timeout" 5 "subject-timeout" \
+    "$bin" verify --pack "$work/big-pack" --run "$work/ctrl05-stall" --require-pass
+
+# CTRL-05d: Child exits 0 after goodbye while leaving a descendant holding stderr open -> WaitDelay fires and fails containment
+"$bin" run --pack "$curated_pack" \
+    --subject "leak=$fault_drv:ed25519-rfc8032-strict;-mode;leak-descendant-stderr" \
+    --out "$work/ctrl05-leak" >/dev/null
+assert_exit_and_grep "CTRL-05d-descendant-pipe-leak" 5 "subject-descendant-pipe-leak" \
+    "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-leak" --require-pass
 
 # CTRL-06a: Unattested driver binary not in build-ledger -> exit 3 unattested-oracle-binary
 assert_exit_and_grep "CTRL-06a-unattested-binary" 3 "unattested-oracle-binary" \
@@ -244,4 +303,53 @@ assert_exit_and_grep "CTRL-07e-contradictory-manifest-caught" 5 "contradictory-r
 assert_exit_and_grep "CTRL-07f-missing-gitleaks-fails-closed" 1 "gitleaks is required" \
     env COFFERPRESSER_GITLEAKS_BIN="$work/nonexistent-gitleaks" bash "$repo_root/scripts/check-key-hygiene.sh"
 
-echo "ALL 7 NEGATIVE CONTROL GROUPS (23 SUB-ASSERTIONS) PASSED"
+# CTRL-07g: Observation fault on migration-baseline subject invalidates containment even when qualification subjects pass
+cp -R "$valid_run" "$work/ctrl07-mig-fault"
+python3 - "$work/ctrl07-mig-fault" <<'PY'
+import hashlib, json, pathlib, sys
+rdir = pathlib.Path(sys.argv[1])
+lines = (rdir / "observations.ndjson").read_text().splitlines()
+mutated = []
+injected = False
+for ln in lines:
+    ob = json.loads(ln)
+    if not injected and ob["subject_id"] == "go-stdlib":
+        ob["fault_code"] = "subject-timeout"
+        ob["detail"] = "simulated migration baseline timeout"
+        injected = True
+    mutated.append(json.dumps(ob, separators=(",", ":")))
+new_obs = ("\n".join(mutated) + "\n").encode("utf-8")
+(rdir / "observations.ndjson").write_bytes(new_obs)
+rm = json.loads((rdir / "run-manifest.json").read_text())
+rm["observations_sha256"] = "sha256:" + hashlib.sha256(new_obs).hexdigest()
+for s in rm["subjects"]:
+    if s["subject_id"] == "go-stdlib":
+        s["containment_passed"] = False
+        s["timed_out"] = True
+        s["protocol_fault_code"] = "subject-timeout"
+(rdir / "run-manifest.json").write_text(json.dumps(rm, indent=2) + "\n")
+PY
+assert_exit_and_grep "CTRL-07g-migration-observation-fault-fails-containment" 5 "subject-timeout" \
+    "$bin" verify --pack "$full_pack" --roster "$repo_root/config/profiles/ed25519/wave1-roster.v0.json" --run "$work/ctrl07-mig-fault" --require-pass
+
+# CTRL-07h: Empty-vector pack (case_count=0) refused with exit 3 class-invariant-violation
+mkdir -p "$work/empty-pack"
+python3 - "$curated_pack/MANIFEST.json" "$work/empty-pack" "$repo_root/scripts/jcs_encoder_py.py" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+m = json.loads(pathlib.Path(sys.argv[1]).read_text())
+out_dir = pathlib.Path(sys.argv[2])
+py_jcs = sys.argv[3]
+(out_dir / "vectors.ndjson").write_bytes(b"")
+m["vectors_sha256"] = "sha256:" + hashlib.sha256(b"").hexdigest()
+m["case_count"] = 0
+m["class_counts"] = {}
+clone = dict(m)
+clone["pack_sha256"] = ""
+canon = subprocess.check_output(["python3", py_jcs], input=json.dumps(clone).encode("utf-8"))
+m["pack_sha256"] = "sha256:" + hashlib.sha256(canon).hexdigest()
+(out_dir / "MANIFEST.json").write_text(json.dumps(m, indent=2) + "\n")
+PY
+assert_exit_and_grep "CTRL-07h-empty-pack-refused" 3 "class-invariant-violation" \
+    "$bin" validate --pack "$work/empty-pack"
+
+echo "ALL 7 NEGATIVE CONTROL GROUPS (28 SUB-ASSERTIONS) PASSED"

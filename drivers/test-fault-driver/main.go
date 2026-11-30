@@ -6,15 +6,20 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
+	"os/exec"
 	"strings"
 	"syscall"
 	"time"
 )
 
 func main() {
-	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | unterminated-valid-json | oversize-frame | wrong-selected-mode | sigabrt | sleep-hang | stdin-stall | substitute-refusal | unexpected-unsupported")
+	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | unterminated-valid-json | oversize-frame | wrong-selected-mode | sigabrt | sigkill | sleep-hang | stdin-stall | leak-descendant-stderr | descendant-sleep | substitute-refusal | unexpected-unsupported")
 	flag.Parse()
+
+	if *faultMode == "descendant-sleep" {
+		time.Sleep(10 * time.Second)
+		return
+	}
 
 	scanner := bufio.NewScanner(os.Stdin)
 	buf := make([]byte, 64*1024)
@@ -71,6 +76,13 @@ func main() {
 		}
 		_ = json.Unmarshal(scanner.Bytes(), &req)
 		if req.Type == "goodbye" {
+			if *faultMode == "leak-descendant-stderr" {
+				if exePath, err := os.Executable(); err == nil {
+					child := exec.Command(exePath, "-mode", "descendant-sleep")
+					child.Stderr = os.Stderr
+					_ = child.Start()
+				}
+			}
 			return
 		}
 		switch *faultMode {
@@ -88,10 +100,12 @@ func main() {
 			fmt.Printf("{\"type\":\"case_response\",\"seq\":%d,\"case_id\":%q,\"disposition\":\"rejected\",\"refusal_code\":\"proof-invalid\",\"detail\":%q}\n", req.Seq, req.CaseID, pad)
 			return
 		case "sigabrt":
-			signal.Reset(syscall.SIGABRT)
-			_ = syscall.Kill(os.Getpid(), syscall.SIGABRT)
+			// Replace Go runtime signal handlers via execve so SIG_DFL delivers genuine kernel SIGABRT to this PID.
+			_ = syscall.Exec("/bin/sh", []string{"sh", "-c", "kill -ABRT $$"}, []string{"LC_ALL=C"})
+			os.Exit(2)
+		case "sigkill":
 			_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
-			time.Sleep(time.Second)
+			select {}
 		case "sleep-hang":
 			time.Sleep(10 * time.Second)
 		case "substitute-refusal":

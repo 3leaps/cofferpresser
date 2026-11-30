@@ -232,6 +232,9 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 			return finish("rejected", "key-malformed", "go stdlib SetBytes rejected A")
 		}
 	case modeZIP215:
+		if _, err := edwards25519.NewIdentityPoint().SetBytes(pkBytes); err != nil {
+			return finish("rejected", "key-malformed", "ZIP-215 SetBytes rejected off-curve A")
+		}
 	}
 
 	if req.Operation == "decode-public-key" {

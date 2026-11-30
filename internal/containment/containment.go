@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -66,48 +67,89 @@ func checkAncestorsNoGit(start string) error {
 	return nil
 }
 
-// resolvePhysicalPath resolves symlinks on the deepest existing prefix of absPath and appends remaining segments.
-func resolvePhysicalPath(absPath string) (string, error) {
-	cur := filepath.Clean(absPath)
-	var tail []string
-	for {
-		_, err := os.Lstat(cur)
-		if err == nil {
-			resolved, rerr := filepath.EvalSymlinks(cur)
-			if rerr != nil {
-				return "", fmt.Errorf("eval symlinks %q: %w", cur, rerr)
-			}
-			for i := len(tail) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, tail[i])
-			}
-			return resolved, nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("lstat %q: %w", cur, err)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return "", fmt.Errorf("cannot resolve root for %q", absPath)
-		}
-		tail = append(tail, filepath.Base(cur))
-		cur = parent
+// ResolveNonGitScratchDir resolves dir segment-by-segment using OS symlink traversal semantics
+// (never pre-cleaning symlink/.. lexically), rejects any traversal through or into a git worktree,
+// and returns the canonical physical path to pass to subprocess working directories.
+func ResolveNonGitScratchDir(dir string) (string, error) {
+	if strings.TrimSpace(dir) == "" {
+		return "", errors.New("scratch directory path is empty")
 	}
+	var cur string
+	var rawParts []string
+	if strings.HasPrefix(dir, "/") {
+		resolvedRoot, err := filepath.EvalSymlinks("/")
+		if err != nil {
+			return "", fmt.Errorf("resolve root symlink: %w", err)
+		}
+		cur = resolvedRoot
+		rawParts = strings.Split(dir[1:], "/")
+	} else {
+		cwd, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("getwd: %w", err)
+		}
+		resolvedCwd, err := filepath.EvalSymlinks(cwd)
+		if err != nil {
+			return "", fmt.Errorf("eval symlinks on cwd %q: %w", cwd, err)
+		}
+		cur = resolvedCwd
+		rawParts = strings.Split(dir, "/")
+	}
+
+	inMissingTail := false
+	for _, seg := range rawParts {
+		if seg == "" || seg == "." {
+			continue
+		}
+		if seg == ".." {
+			if inMissingTail {
+				return "", fmt.Errorf("scratch directory %q traverses '..' through non-existent path %q", dir, cur)
+			}
+			if err := checkAncestorsNoGit(cur); err != nil {
+				return "", err
+			}
+			cur = filepath.Dir(cur)
+			if err := checkAncestorsNoGit(cur); err != nil {
+				return "", err
+			}
+			continue
+		}
+		next := filepath.Join(cur, seg)
+		if inMissingTail {
+			cur = next
+			continue
+		}
+		_, err := os.Lstat(next)
+		if errors.Is(err, os.ErrNotExist) {
+			if err := checkAncestorsNoGit(cur); err != nil {
+				return "", err
+			}
+			inMissingTail = true
+			cur = next
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("lstat %q: %w", next, err)
+		}
+		resolvedNext, rerr := filepath.EvalSymlinks(next)
+		if rerr != nil {
+			return "", fmt.Errorf("eval symlinks %q: %w", next, rerr)
+		}
+		if err := checkAncestorsNoGit(resolvedNext); err != nil {
+			return "", err
+		}
+		cur = resolvedNext
+	}
+	if err := checkAncestorsNoGit(cur); err != nil {
+		return "", err
+	}
+	return cur, nil
 }
 
-// VerifyNotInsideGit checks both lexical and symlink-resolved physical ancestors of dir and refuses if any .git entry exists.
+// VerifyNotInsideGit validates dir via filesystem-accurate symlink traversal and refuses if any physical step lies inside a git worktree.
 func VerifyNotInsideGit(dir string) error {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return err
-	}
-	if err := checkAncestorsNoGit(abs); err != nil {
-		return err
-	}
-	phys, err := resolvePhysicalPath(abs)
-	if err != nil {
-		return err
-	}
-	return checkAncestorsNoGit(phys)
+	_, err := ResolveNonGitScratchDir(dir)
+	return err
 }
 
 type boundedBuffer struct {
@@ -132,6 +174,110 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	return origLen, nil
 }
 
+// RunBoundedCommand executes a one-shot helper subprocess in its own Unix process group with
+// bounded stdin write, bounded stdout/stderr caps, wall-clock timeout, WaitDelay pipe-leak detection,
+// and unconditional process-group termination on exit.
+func RunBoundedCommand(
+	workDir string,
+	env []string,
+	execPath string,
+	args []string,
+	stdinBytes []byte,
+	maxStdout int,
+	maxStderr int,
+	timeout time.Duration,
+) ([]byte, error) {
+	if maxStdout <= 0 {
+		maxStdout = DefaultMaxFrameBytes
+	}
+	if maxStderr <= 0 {
+		maxStderr = DefaultMaxStderrBytes
+	}
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+
+	cmd := exec.Command(execPath, args...)
+	cmd.Dir = workDir
+	cmd.Env = env
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.WaitDelay = 500 * time.Millisecond
+
+	stdinPipe, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	outBuf := &boundedBuffer{max: maxStdout}
+	errBuf := &boundedBuffer{max: maxStderr}
+	cmd.Stdout = outBuf
+	cmd.Stderr = errBuf
+
+	if err := cmd.Start(); err != nil {
+		_ = stdinPipe.Close()
+		return nil, err
+	}
+	pgid := cmd.Process.Pid
+	defer func() {
+		_ = stdinPipe.Close()
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+	}()
+
+	writeErrCh := make(chan error, 1)
+	go func() {
+		var werr error
+		if len(stdinBytes) > 0 {
+			_, werr = stdinPipe.Write(stdinBytes)
+		}
+		cerr := stdinPipe.Close()
+		if werr == nil {
+			werr = cerr
+		}
+		writeErrCh <- werr
+	}()
+
+	waitDone := make(chan error, 1)
+	go func() {
+		waitDone <- cmd.Wait()
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	var waitErr error
+	select {
+	case waitErr = <-waitDone:
+	case <-timer.C:
+		_ = stdinPipe.Close()
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		select {
+		case <-waitDone:
+		case <-time.After(1500 * time.Millisecond):
+		}
+		return nil, fmt.Errorf("subprocess %s timed out after %s", filepath.Base(execPath), timeout)
+	}
+
+	_ = syscall.Kill(-pgid, syscall.SIGKILL)
+
+	if errors.Is(waitErr, exec.ErrWaitDelay) {
+		return nil, fmt.Errorf("subprocess %s left descendant holding stdio pipes open past WaitDelay", filepath.Base(execPath))
+	}
+	if waitErr != nil {
+		return nil, fmt.Errorf("subprocess %s failed: %v (%s)", filepath.Base(execPath), waitErr, errBuf.buf.String())
+	}
+	select {
+	case werr := <-writeErrCh:
+		if werr != nil {
+			return nil, fmt.Errorf("subprocess %s stdin write failed: %w", filepath.Base(execPath), werr)
+		}
+	case <-time.After(200 * time.Millisecond):
+		return nil, fmt.Errorf("subprocess %s stdin writer stalled", filepath.Base(execPath))
+	}
+	if outBuf.truncated {
+		return nil, fmt.Errorf("subprocess %s stdout exceeded %d bytes", filepath.Base(execPath), maxStdout)
+	}
+	return outBuf.buf.Bytes(), nil
+}
+
 type ProcessSession struct {
 	cmd       *exec.Cmd
 	stdin     io.WriteCloser
@@ -142,14 +288,16 @@ type ProcessSession struct {
 }
 
 type ExitOutcome struct {
-	ExitCode        int
-	Signal          string
-	CleanupKilled   bool
-	PeakRSSBytes    int64
-	RSSNote         string
-	WallElapsedMs   int64
-	StderrPreview   string
-	StderrTruncated bool
+	ExitCode         int
+	Signal           string
+	CleanupKilled    bool
+	WaitDelayExpired bool
+	WaitErr          string
+	PeakRSSBytes     int64
+	RSSNote          string
+	WallElapsedMs    int64
+	StderrPreview    string
+	StderrTruncated  bool
 }
 
 // SpawnIsolated launches an out-of-process driver in a fresh temp directory with a strict environment allowlist
@@ -223,9 +371,7 @@ func (s *ProcessSession) KillGroup() {
 
 func (s *ProcessSession) WaitAndCleanup(waitTimeout time.Duration) ExitOutcome {
 	defer func() {
-		if s.stdin != nil {
-			_ = s.stdin.Close()
-		}
+		s.KillGroup()
 		if s.stdout != nil {
 			_ = s.stdout.Close()
 		}
@@ -243,6 +389,8 @@ func (s *ProcessSession) WaitAndCleanup(waitTimeout time.Duration) ExitOutcome {
 	cleanupKilled := false
 	select {
 	case waitErr = <-done:
+		// Reap any surviving background descendants in the child's process group on normal exit too.
+		s.KillGroup()
 	case <-time.After(waitTimeout):
 		cleanupKilled = true
 		s.KillGroup()
@@ -255,10 +403,11 @@ func (s *ProcessSession) WaitAndCleanup(waitTimeout time.Duration) ExitOutcome {
 	}
 
 	out := ExitOutcome{
-		CleanupKilled:   cleanupKilled,
-		WallElapsedMs:   time.Since(s.startTime).Milliseconds(),
-		StderrPreview:   s.stderrBuf.buf.String(),
-		StderrTruncated: s.stderrBuf.truncated,
+		CleanupKilled:    cleanupKilled,
+		WaitDelayExpired: errors.Is(waitErr, exec.ErrWaitDelay),
+		WallElapsedMs:    time.Since(s.startTime).Milliseconds(),
+		StderrPreview:    s.stderrBuf.buf.String(),
+		StderrTruncated:  s.stderrBuf.truncated,
 	}
 	if s.cmd.ProcessState != nil {
 		out.ExitCode = s.cmd.ProcessState.ExitCode()
@@ -279,6 +428,13 @@ func (s *ProcessSession) WaitAndCleanup(waitTimeout time.Duration) ExitOutcome {
 			out.ExitCode = ee.ExitCode()
 		} else {
 			out.ExitCode = -1
+			out.WaitErr = waitErr.Error()
+		}
+	}
+	if waitErr != nil && !out.WaitDelayExpired {
+		var ee *exec.ExitError
+		if !errors.As(waitErr, &ee) && out.WaitErr == "" {
+			out.WaitErr = waitErr.Error()
 		}
 	}
 	return out

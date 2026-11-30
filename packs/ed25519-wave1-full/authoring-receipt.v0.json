@@ -1,7 +1,7 @@
 {
   "schema": "cofferpresser/authoring-receipt/v0",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:7a550956c2fb97d9c91caad9deb18b414a65791a2d386ba053c1c6ae4f390b06",
+  "pack_sha256": "sha256:89573a12d3a4cf44235ddfc31527354d7d07808081ba329bb80db2742fdb1740",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
   "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
   "resolved_revisions": {
@@ -35,12 +35,13 @@
       "driver_id": "go-ed25519",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "go-edwards25519",
-      "binary_sha256": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
+      "binary_sha256": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
       "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
     }
   ],
   "lax_witnesses": {
     "stdlib_small_order_accepted_cases": [
+      "neg-decode-pubkey-small-order-identity",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
       "wycheproof-tc-152",
@@ -60,6 +61,7 @@
       "neg-sig-small-order-r-equation-valid"
     ],
     "dalek_default_accepted_cases": [
+      "neg-decode-pubkey-small-order-identity",
       "neg-key-noncanonical-neg-zero",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
@@ -75,6 +77,7 @@
       "zip215-extra-000"
     ],
     "go_zip215_accepted_cases": [
+      "neg-decode-pubkey-small-order-identity",
       "neg-key-noncanonical-neg-zero",
       "neg-key-noncanonical-y-eq-p",
       "neg-key-small-order-a-with-prime-order-r",
@@ -104,7 +107,7 @@
       "zip215-extra-011"
     ]
   },
-  "case_count": 258,
+  "case_count": 261,
   "l2_transcript_count": 12,
   "verified": true
 }

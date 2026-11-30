@@ -5,7 +5,7 @@
   "status": "staging-pre-crucible-v0.2.16",
   "staging_notice": "Staging qualification purpose profile; not a Crucible conformance claim until promoted revisions are pinned.",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:7a550956c2fb97d9c91caad9deb18b414a65791a2d386ba053c1c6ae4f390b06",
+  "pack_sha256": "sha256:89573a12d3a4cf44235ddfc31527354d7d07808081ba329bb80db2742fdb1740",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
   "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
   "resolved_revisions": {
@@ -53,8 +53,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 2473984,
-      "wall_elapsed_ms": 18,
+      "peak_rss_bytes": 2457600,
+      "wall_elapsed_ms": 22,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -66,8 +66,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-rfc8032-strict",
       "selected_mode": "ed25519-rfc8032-strict",
-      "binary_sha256_before": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
-      "binary_sha256_after": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
+      "binary_sha256_before": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
+      "binary_sha256_after": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -84,8 +84,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 5963776,
-      "wall_elapsed_ms": 22,
+      "peak_rss_bytes": 6127616,
+      "wall_elapsed_ms": 24,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -97,8 +97,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-go-stdlib",
       "selected_mode": "ed25519-go-stdlib",
-      "binary_sha256_before": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
-      "binary_sha256_after": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
+      "binary_sha256_before": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
+      "binary_sha256_after": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -115,8 +115,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 6029312,
-      "wall_elapsed_ms": 20,
+      "peak_rss_bytes": 5849088,
+      "wall_elapsed_ms": 25,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -146,8 +146,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 2490368,
-      "wall_elapsed_ms": 18,
+      "peak_rss_bytes": 2523136,
+      "wall_elapsed_ms": 22,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -159,8 +159,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-zip215",
       "selected_mode": "ed25519-zip215",
-      "binary_sha256_before": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
-      "binary_sha256_after": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
+      "binary_sha256_before": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
+      "binary_sha256_after": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -177,13 +177,13 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 5947392,
-      "wall_elapsed_ms": 23,
+      "peak_rss_bytes": 5980160,
+      "wall_elapsed_ms": 27,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
     }
   ],
   "observations_file": "observations.ndjson",
-  "observations_sha256": "sha256:043b4dd9f1d9e462adb6ed9522413a21c02895f8da534363ea54caed51684614"
+  "observations_sha256": "sha256:f959cb176eaa37cc22f40f07c54412bc24e6c6c3ccc4f9c41ec70a34b701f225"
 }
