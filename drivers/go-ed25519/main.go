@@ -18,7 +18,7 @@ import (
 	"github.com/hdevalence/ed25519consensus"
 )
 
-var driverVersion = "0.0.0"
+var driverVersion = "0.1.0"
 
 const (
 	protocolVersion = "cofferpresser-driver/v0"

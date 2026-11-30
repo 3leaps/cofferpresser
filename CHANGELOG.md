@@ -4,6 +4,8 @@ All notable changes to `cofferpresser` are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-30
+
 ### Added
 
 - Go coordinator CLI (`cofferpresser`) implementing `version`, `generate`, `validate`, `write-build-ledger`, `author-receipt`, `run`, `verify`, and `summarize`.
