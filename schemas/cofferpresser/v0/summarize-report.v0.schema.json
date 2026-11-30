@@ -7,6 +7,7 @@
     "evidence_valid",
     "qualification_passed",
     "verification_level",
+    "run_manifest_pinned",
     "run_origin_authenticated",
     "status",
     "staging_notice",
@@ -39,8 +40,11 @@
         "internal-consistency-against-pinned-pack"
       ]
     },
-    "run_origin_authenticated": {
+    "run_manifest_pinned": {
       "type": "boolean"
+    },
+    "run_origin_authenticated": {
+      "const": false
     },
     "status": {
       "type": "string"

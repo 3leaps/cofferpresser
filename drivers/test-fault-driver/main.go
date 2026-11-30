@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+var driverVersion = "0.0.0"
+
 func main() {
 	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | unterminated-valid-json | oversize-frame | wrong-selected-mode | sigabrt | sigkill | sleep-hang | stdin-stall | leak-descendant-stderr | descendant-sleep | substitute-refusal | unexpected-unsupported")
 	flag.Parse()
@@ -43,11 +45,11 @@ func main() {
 		"protocol":       "cofferpresser-driver/v0",
 		"type":           "hello_ack",
 		"driver_id":      "test-fault-driver",
-		"driver_version": "0.1.0",
+		"driver_version": driverVersion,
 		"selected_mode":  selectedMode,
 		"engine": map[string]string{
 			"library_name":      "test-fault-driver",
-			"library_version":   "0.1.0",
+			"library_version":   driverVersion,
 			"curve_backend":     "synthetic-control",
 			"native_lineage":    "dalek-rust",
 			"acceleration_path": "none",

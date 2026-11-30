@@ -711,3 +711,159 @@ func DecodePurposeProfile(data []byte) (model.PurposeProfile, error) {
 	}
 	return pp, nil
 }
+
+func DecodeLineageManifest(data []byte) (model.LineageManifest, error) {
+	root, err := ParseExactObject(data)
+	if err != nil {
+		return model.LineageManifest{}, err
+	}
+	c := newObjCheck(root, "lineage_manifest", []string{"schema", "encoders", "drivers"})
+	var lm model.LineageManifest
+	lm.Schema = c.reqStr("schema", 1)
+	rawEncs := c.reqObj("encoders")
+	rawDrvs := c.reqObj("drivers")
+	if c.err != nil {
+		return model.LineageManifest{}, c.err
+	}
+	if lm.Schema != "cofferpresser/lineage-manifest/v0" {
+		return model.LineageManifest{}, fmt.Errorf("invalid lineage manifest schema %q", lm.Schema)
+	}
+	if len(rawEncs) == 0 || len(rawDrvs) == 0 {
+		return model.LineageManifest{}, errors.New("lineage_manifest encoders and drivers must be non-empty")
+	}
+
+	lm.Encoders = make(map[string]model.EncoderLineageSpec, len(rawEncs))
+	for k, v := range rawEncs {
+		if strings.TrimSpace(k) == "" {
+			return model.LineageManifest{}, errors.New("lineage_manifest.encoders: empty key")
+		}
+		em, ok := v.(map[string]any)
+		if !ok {
+			return model.LineageManifest{}, fmt.Errorf("lineage_manifest.encoders[%q]: expected object", k)
+		}
+		ec := newObjCheck(em, fmt.Sprintf("lineage_manifest.encoders[%q]", k), []string{
+			"encoder_lineage_id", "kind", "artifact_path", "lockfile_or_pin_path",
+			"lockfile_sha256", "dependency_pin", "authoring_eligible",
+		})
+		spec := model.EncoderLineageSpec{
+			EncoderLineageID:  ec.reqStr("encoder_lineage_id", 1),
+			Kind:              ec.reqStr("kind", 1),
+			ArtifactPath:      ec.reqStr("artifact_path", 1),
+			LockfileOrPinPath: ec.reqStr("lockfile_or_pin_path", 1),
+			LockfileSHA256:    ec.reqSHA256("lockfile_sha256"),
+			DependencyPin:     ec.reqStr("dependency_pin", 1),
+			AuthoringEligible: ec.reqBool("authoring_eligible"),
+		}
+		if ec.err != nil {
+			return model.LineageManifest{}, ec.err
+		}
+		lm.Encoders[k] = spec
+	}
+
+	lm.Drivers = make(map[string]model.DriverLineageSpec, len(rawDrvs))
+	for k, v := range rawDrvs {
+		if strings.TrimSpace(k) == "" {
+			return model.LineageManifest{}, errors.New("lineage_manifest.drivers: empty key")
+		}
+		dm, ok := v.(map[string]any)
+		if !ok {
+			return model.LineageManifest{}, fmt.Errorf("lineage_manifest.drivers[%q]: expected object", k)
+		}
+		dc := newObjCheck(dm, fmt.Sprintf("lineage_manifest.drivers[%q]", k), []string{
+			"engine_lineage_id", "source_dir", "lockfile_path", "lockfile_sha256",
+			"backend_pins", "cargo_features", "legacy_compatibility_off", "authoring_eligible",
+		})
+		var spec model.DriverLineageSpec
+		spec.EngineLineageID = dc.reqStr("engine_lineage_id", 1)
+		spec.SourceDir = dc.reqStr("source_dir", 1)
+		spec.LockfilePath = dc.reqStr("lockfile_path", 1)
+		spec.LockfileSHA256 = dc.reqSHA256("lockfile_sha256")
+		rawPins := dc.reqArr("backend_pins", 1)
+		spec.LegacyCompatOff = dc.reqBool("legacy_compatibility_off")
+		spec.AuthoringEligible = dc.reqBool("authoring_eligible")
+		if dc.err != nil {
+			return model.LineageManifest{}, dc.err
+		}
+		spec.BackendPins = make([]string, 0, len(rawPins))
+		for i, pv := range rawPins {
+			ps, ok := pv.(string)
+			if !ok || strings.TrimSpace(ps) == "" {
+				return model.LineageManifest{}, fmt.Errorf("lineage_manifest.drivers[%q].backend_pins[%d]: expected string", k, i)
+			}
+			spec.BackendPins = append(spec.BackendPins, ps)
+		}
+		if cfRaw, hasCF := dm["cargo_features"]; hasCF {
+			cfArr, ok := cfRaw.([]any)
+			if !ok {
+				return model.LineageManifest{}, fmt.Errorf("lineage_manifest.drivers[%q].cargo_features: expected array", k)
+			}
+			for i, fv := range cfArr {
+				fs, ok := fv.(string)
+				if !ok || strings.TrimSpace(fs) == "" {
+					return model.LineageManifest{}, fmt.Errorf("lineage_manifest.drivers[%q].cargo_features[%d]: expected string", k, i)
+				}
+				spec.CargoFeatures = append(spec.CargoFeatures, fs)
+			}
+		}
+		lm.Drivers[k] = spec
+	}
+	return lm, nil
+}
+
+func DecodeBuildLedger(data []byte) (model.BuildLedger, error) {
+	root, err := ParseExactObject(data)
+	if err != nil {
+		return model.BuildLedger{}, err
+	}
+	c := newObjCheck(root, "build_ledger", []string{
+		"schema", "build_linkage_trust", "builder_authority",
+		"trust_boundary_notice", "lineage_manifest_sha256", "binaries",
+	})
+	var bl model.BuildLedger
+	bl.Schema = c.reqStr("schema", 1)
+	bl.BuildLinkageTrust = c.reqStr("build_linkage_trust", 1)
+	bl.BuilderAuthority = c.reqStr("builder_authority", 1)
+	bl.TrustBoundaryNotice = c.reqStr("trust_boundary_notice", 1)
+	bl.LineageManifestSHA256 = c.reqSHA256("lineage_manifest_sha256")
+	rawBins := c.reqObj("binaries")
+	if c.err != nil {
+		return model.BuildLedger{}, c.err
+	}
+	if bl.Schema != "cofferpresser/build-ledger/v0" {
+		return model.BuildLedger{}, fmt.Errorf("invalid build ledger schema %q", bl.Schema)
+	}
+	if bl.BuildLinkageTrust != model.BuildLinkageTrustedBuilderAssertion {
+		return model.BuildLedger{}, fmt.Errorf("unsupported build_linkage_trust %q", bl.BuildLinkageTrust)
+	}
+	if len(rawBins) == 0 {
+		return model.BuildLedger{}, errors.New("build_ledger.binaries must not be empty")
+	}
+	bl.Binaries = make(map[string]model.BuiltArtifact, len(rawBins))
+	for k, v := range rawBins {
+		if strings.TrimSpace(k) == "" {
+			return model.BuildLedger{}, errors.New("build_ledger.binaries: empty key")
+		}
+		bm, ok := v.(map[string]any)
+		if !ok {
+			return model.BuildLedger{}, fmt.Errorf("build_ledger.binaries[%q]: expected object", k)
+		}
+		bc := newObjCheck(bm, fmt.Sprintf("build_ledger.binaries[%q]", k), []string{
+			"driver_id", "source_dir", "binary_sha256", "lockfile_path", "lockfile_sha256",
+		})
+		art := model.BuiltArtifact{
+			DriverID:       bc.reqStr("driver_id", 1),
+			SourceDir:      bc.reqStr("source_dir", 1),
+			BinarySHA256:   bc.reqSHA256("binary_sha256"),
+			LockfilePath:   bc.reqStr("lockfile_path", 1),
+			LockfileSHA256: bc.reqSHA256("lockfile_sha256"),
+		}
+		if bc.err != nil {
+			return model.BuildLedger{}, bc.err
+		}
+		if art.DriverID != k {
+			return model.BuildLedger{}, fmt.Errorf("build_ledger.binaries[%q]: driver_id %q != key", k, art.DriverID)
+		}
+		bl.Binaries[k] = art
+	}
+	return bl, nil
+}

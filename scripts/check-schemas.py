@@ -221,8 +221,15 @@ def main(argv: list[str]) -> int:
     run_negative_self_tests()
 
     bin_path = repo / "bin/cofferpresser"
+    ledger_path = repo / "bin/build-ledger.v0.json"
     if require_cli and not bin_path.exists():
         raise SystemExit(f"schema error: --require-cli set but {bin_path} does not exist")
+    if ledger_path.exists():
+        check_against_schema(
+            json.loads(ledger_path.read_bytes()),
+            "build-ledger.v0.schema.json",
+            "bin/build-ledger.v0.json",
+        )
     if bin_path.exists():
         run_sha = (repo / "runs/wave1-ed25519-v0.run-manifest-sha256").read_text().strip()
         v_out = subprocess.check_output(
@@ -242,7 +249,10 @@ def main(argv: list[str]) -> int:
             ],
             text=True,
         )
-        check_against_schema(json.loads(v_out), "verify-report.v0.schema.json", "verify --format json")
+        v_doc = json.loads(v_out)
+        check_against_schema(v_doc, "verify-report.v0.schema.json", "verify --format json")
+        if v_doc.get("run_manifest_pinned") is not True or v_doc.get("run_origin_authenticated") is not False:
+            raise SchemaValidationError(f"verify --format json pin/origin flags unexpected: {v_doc}")
         s_out = subprocess.check_output(
             [
                 str(bin_path),
@@ -260,7 +270,45 @@ def main(argv: list[str]) -> int:
             ],
             text=True,
         )
-        check_against_schema(json.loads(s_out), "summarize-report.v0.schema.json", "summarize --format json")
+        s_doc = json.loads(s_out)
+        check_against_schema(s_doc, "summarize-report.v0.schema.json", "summarize --format json")
+        if s_doc.get("run_manifest_pinned") is not True or s_doc.get("run_origin_authenticated") is not False:
+            raise SchemaValidationError(f"summarize --format json pin/origin flags unexpected: {s_doc}")
+        md_out = subprocess.check_output(
+            [
+                str(bin_path),
+                "summarize",
+                "--pack",
+                str(repo / "packs/ed25519-wave1-full"),
+                "--roster",
+                str(repo / "config/profiles/ed25519/wave1-roster.v0.json"),
+                "--run",
+                str(run_dir),
+                "--run-manifest-sha256",
+                run_sha,
+                "--format",
+                "markdown",
+            ],
+            text=True,
+        )
+        expected_sections = [
+            "## 1. Correctness",
+            "## 2. Containment",
+            "## 3. Migration Divergence",
+            "## 4. Telemetry",
+        ]
+        last_idx = -1
+        for sec in expected_sections:
+            idx = md_out.find(sec)
+            if idx < 0 or idx <= last_idx:
+                raise SchemaValidationError(f"summarize --format markdown missing or out-of-order section {sec!r}")
+            last_idx = idx
+        telem_tail = md_out[last_idx:]
+        for sub_id in ("rust-dalek-strict", "go-ed25519-strict", "go-stdlib", "rust-dalek-default", "go-zip215"):
+            if f"| `{sub_id}` |" not in telem_tail:
+                raise SchemaValidationError(f"summarize --format markdown telemetry section missing subject {sub_id!r}")
+        if "`run_manifest_pinned: true`" not in md_out or "`run_origin_authenticated: false`" not in md_out:
+            raise SchemaValidationError("summarize --format markdown missing run_manifest_pinned / run_origin_authenticated header")
     print("OK: all JSON artifacts, negative schema self-tests, and CLI reporting outputs conform to schemas/cofferpresser/v0/")
     return 0
 

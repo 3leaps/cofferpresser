@@ -29,6 +29,11 @@ trap 'rm -rf "$tmp_outside"' EXIT
 expect_fail "missing v prefix" env -u RELEASE_TAG COFFERPRESSER_RELEASE_TAG="0.1.0" bash "$script_dir/release-guard-tag-input.sh"
 expect_fail "leading zero" env -u RELEASE_TAG COFFERPRESSER_RELEASE_TAG="v01.1.0" bash "$script_dir/release-guard-tag-input.sh"
 
-# 4. Valid explicit COFFERPRESSER_RELEASE_TAG matching VERSION succeeds.
-env -u RELEASE_TAG COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-version.sh" >/dev/null
+# 4. Pre-release VERSION 0.0.0 is refused even when COFFERPRESSER_RELEASE_TAG="v0.0.0".
+printf '0.0.0\n' > "$tmp_outside/VERSION.zero"
+expect_fail "pre-release 0.0.0 refused" env -u RELEASE_TAG COFFERPRESSER_VERSION_FILE="$tmp_outside/VERSION.zero" COFFERPRESSER_RELEASE_TAG="v0.0.0" bash "$script_dir/release-guard-tag-version.sh"
+
+# 5. Valid explicit COFFERPRESSER_RELEASE_TAG matching a release VERSION succeeds.
+printf '0.1.0\n' > "$tmp_outside/VERSION.release"
+env -u RELEASE_TAG COFFERPRESSER_VERSION_FILE="$tmp_outside/VERSION.release" COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-version.sh" >/dev/null
 echo "OK: release tag input & version guard tests passed"

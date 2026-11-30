@@ -10,6 +10,10 @@
     "purpose_profile_sha256",
     "resolved_revisions",
     "lineage_manifest_sha256",
+    "build_ledger_sha256",
+    "build_linkage_trust",
+    "builder_authority",
+    "trust_boundary_notice",
     "encoders",
     "strict_oracles",
     "lax_witnesses",
@@ -41,6 +45,24 @@
     "lineage_manifest_sha256": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "build_ledger_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "build_linkage_trust": {
+      "type": "string",
+      "enum": [
+        "trusted-builder-assertion"
+      ]
+    },
+    "builder_authority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_boundary_notice": {
+      "type": "string",
+      "minLength": 1
     },
     "encoders": {
       "type": "array",

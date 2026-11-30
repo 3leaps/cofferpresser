@@ -92,3 +92,20 @@ func TestParseExactObjectEnforcesNestingAndSizeBudgets(t *testing.T) {
 		t.Fatalf("expected ReadBoundedFile to reject MaxInt64 ceiling without overflow, got: %v", err)
 	}
 }
+
+func TestDecodeBuildLedgerEnforcesTrustedBuilderAssertionContract(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("b", 64)
+	valid := `{"schema":"cofferpresser/build-ledger/v0","build_linkage_trust":"trusted-builder-assertion","builder_authority":"local-makefile-builder","trust_boundary_notice":"trusted builder assertion","lineage_manifest_sha256":"` + sha + `","binaries":{"go-ed25519":{"driver_id":"go-ed25519","source_dir":"drivers/go-ed25519","binary_sha256":"` + sha + `","lockfile_path":"drivers/go-ed25519/go.sum","lockfile_sha256":"` + sha + `"}}}`
+	bl, err := DecodeBuildLedger([]byte(valid))
+	if err != nil {
+		t.Fatalf("expected valid build ledger to decode, got: %v", err)
+	}
+	if bl.BuildLinkageTrust != "trusted-builder-assertion" || bl.BuilderAuthority != "local-makefile-builder" {
+		t.Fatalf("unexpected build ledger metadata: %+v", bl)
+	}
+
+	overclaim := strings.Replace(valid, `"trusted-builder-assertion"`, `"reproducible-verified"`, 1)
+	if _, err := DecodeBuildLedger([]byte(overclaim)); err == nil {
+		t.Fatal("expected unsupported build_linkage_trust to be rejected")
+	}
+}

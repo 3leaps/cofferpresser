@@ -166,10 +166,11 @@ func runCLI(args []string) int {
 		fs.SetOutput(os.Stderr)
 		repoRoot := fs.String("repo-root", ".", "repository root")
 		lineagePath := fs.String("lineage-manifest", "config/lineage/lineage-manifest.v0.json", "lineage manifest path")
+		authority := fs.String("builder-authority", "local-makefile-builder", "builder workflow or authority asserting binary-to-source/lockfile mapping")
 		var driverPairs multiFlag
 		fs.Var(&driverPairs, "driver-bin", "driver_id=/abs/path/to/binary (repeatable)")
 		outPath := fs.String("out", "bin/build-ledger.v0.json", "output build ledger path")
-		if err := fs.Parse(args[1:]); err != nil || len(driverPairs) == 0 {
+		if err := fs.Parse(args[1:]); err != nil || len(driverPairs) == 0 || strings.TrimSpace(*authority) == "" {
 			return 2
 		}
 		lmBytes, err := strictjson.ReadBoundedFile(*lineagePath, strictjson.MaxDocumentBytes)
@@ -177,14 +178,19 @@ func runCLI(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		var lm model.LineageManifest
-		if err := json.Unmarshal(lmBytes, &lm); err != nil {
+		lmSHA := pack.SHA256Prefixed(lmBytes)
+		lm, err := strictjson.DecodeLineageManifest(lmBytes)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 3
 		}
 		ledger := model.BuildLedger{
-			Schema:   "cofferpresser/build-ledger/v0",
-			Binaries: make(map[string]model.BuiltArtifact),
+			Schema:                "cofferpresser/build-ledger/v0",
+			BuildLinkageTrust:     model.BuildLinkageTrustedBuilderAssertion,
+			BuilderAuthority:      strings.TrimSpace(*authority),
+			TrustBoundaryNotice:   model.DefaultBuildLinkageNotice,
+			LineageManifestSHA256: lmSHA,
+			Binaries:              make(map[string]model.BuiltArtifact),
 		}
 		for _, pair := range driverPairs {
 			eq := strings.IndexByte(pair, '=')
@@ -216,8 +222,9 @@ func runCLI(args []string) int {
 			}
 			ledger.Binaries[id] = model.BuiltArtifact{
 				DriverID:       id,
-				ExecutablePath: binPath,
+				SourceDir:      dSpec.SourceDir,
 				BinarySHA256:   binSHA,
+				LockfilePath:   dSpec.LockfilePath,
 				LockfileSHA256: lockSHA,
 			}
 		}

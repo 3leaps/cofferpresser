@@ -85,15 +85,25 @@ type DriverLineageSpec struct {
 	AuthoringEligible bool     `json:"authoring_eligible"`
 }
 
+const (
+	BuildLinkageTrustedBuilderAssertion = "trusted-builder-assertion"
+	DefaultBuildLinkageNotice           = "Executable and lockfile SHA-256 digests are hashed separately; mapping a driver executable digest to reviewed source and lockfile inputs is a trusted builder assertion produced by the invoking build workflow, not an independent reproducible-build proof."
+)
+
 type BuildLedger struct {
-	Schema   string                   `json:"schema"`
-	Binaries map[string]BuiltArtifact `json:"binaries"`
+	Schema                string                   `json:"schema"`
+	BuildLinkageTrust     string                   `json:"build_linkage_trust"`
+	BuilderAuthority      string                   `json:"builder_authority"`
+	TrustBoundaryNotice   string                   `json:"trust_boundary_notice"`
+	LineageManifestSHA256 string                   `json:"lineage_manifest_sha256"`
+	Binaries              map[string]BuiltArtifact `json:"binaries"`
 }
 
 type BuiltArtifact struct {
 	DriverID       string `json:"driver_id"`
-	ExecutablePath string `json:"executable_path"`
+	SourceDir      string `json:"source_dir"`
 	BinarySHA256   string `json:"binary_sha256"`
+	LockfilePath   string `json:"lockfile_path"`
 	LockfileSHA256 string `json:"lockfile_sha256"`
 }
 
@@ -105,6 +115,10 @@ type AuthoringReceipt struct {
 	PurposeProfileSHA256  string                  `json:"purpose_profile_sha256"`
 	ResolvedRevisions     map[string]string       `json:"resolved_revisions"`
 	LineageManifestSHA256 string                  `json:"lineage_manifest_sha256"`
+	BuildLedgerSHA256     string                  `json:"build_ledger_sha256"`
+	BuildLinkageTrust     string                  `json:"build_linkage_trust"`
+	BuilderAuthority      string                  `json:"builder_authority"`
+	TrustBoundaryNotice   string                  `json:"trust_boundary_notice"`
 	Encoders              []AttestedEncoderRecord `json:"encoders"`
 	StrictOracles         []AttestedDriverRecord  `json:"strict_oracles"`
 	LaxWitnesses          LaxWitnessSummary       `json:"lax_witnesses"`
@@ -247,6 +261,7 @@ type VerifyReport struct {
 	EvidenceValid          bool              `json:"evidence_valid"`
 	QualificationPassed    bool              `json:"qualification_passed"`
 	VerificationLevel      string            `json:"verification_level"`
+	RunManifestPinned      bool              `json:"run_manifest_pinned"`
 	RunOriginAuthenticated bool              `json:"run_origin_authenticated"`
 	Status                 string            `json:"status"`
 	StagingNotice          string            `json:"staging_notice,omitempty"`
@@ -265,6 +280,7 @@ type SummarizeReport struct {
 	EvidenceValid          bool              `json:"evidence_valid"`
 	QualificationPassed    bool              `json:"qualification_passed"`
 	VerificationLevel      string            `json:"verification_level"`
+	RunManifestPinned      bool              `json:"run_manifest_pinned"`
 	RunOriginAuthenticated bool              `json:"run_origin_authenticated"`
 	Status                 string            `json:"status"`
 	StagingNotice          string            `json:"staging_notice"`

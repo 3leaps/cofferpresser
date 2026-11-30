@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automated discriminating negative controls (CTRL-01 .. CTRL-07, EPR-0002).
+# Automated discriminating negative controls (CTRL-01 .. CTRL-07).
 # Every control asserts BOTH the exact non-zero exit code AND the exact diagnostic token.
 set -euo pipefail
 
@@ -256,7 +256,18 @@ assert_exit_and_grep "CTRL-06c-shared-encoder-lineage" 3 "non-disjoint-oracle-li
     "$bin" author-receipt --pack "$curated_pack" --encoder-a canonprims-go --encoder-b canonprims-rust-alias \
     --driver-a "$rust_drv" --driver-b "$go_drv" --out "$work/bad-receipt3.json"
 
-# CTRL-07: Coherent --run replacement caught by --run-manifest-sha256, and unanchored run stamped run_origin_authenticated=false
+# CTRL-06d: Build ledger with stale lineage_manifest_sha256 or untrusted build_linkage_trust rejected -> exit 3 unattested-oracle-binary
+python3 - "$repo_root/bin/build-ledger.v0.json" "$work/bad-ledger.json" <<'PY'
+import json, pathlib, sys
+d = json.loads(pathlib.Path(sys.argv[1]).read_text())
+d["lineage_manifest_sha256"] = "sha256:" + ("0" * 64)
+pathlib.Path(sys.argv[2]).write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-06d-stale-build-ledger-lineage-rejected" 3 "unattested-oracle-binary" \
+    "$bin" author-receipt --pack "$curated_pack" --build-ledger "$work/bad-ledger.json" \
+    --driver-a "$rust_drv" --driver-b "$go_drv" --out "$work/bad-receipt4.json"
+
+# CTRL-07: Coherent --run replacement caught by --run-manifest-sha256; run_manifest_pinned reported separately while run_origin_authenticated stays false
 orig_sha="$(tr -d '[:space:]' < "$repo_root/runs/wave1-ed25519-v0.run-manifest-sha256")"
 "$bin" run --run-id coherent-replacement --pack "$full_pack" \
     --subject "go-only=$go_drv:ed25519-rfc8032-strict" \
@@ -265,13 +276,21 @@ assert_exit_and_grep "CTRL-07a-coherent-replacement-caught" 3 "run-manifest-anch
     "$bin" verify --pack "$full_pack" --run "$work/ctrl07-replaced" --run-manifest-sha256 "$orig_sha"
 
 unanchored="$("$bin" verify --pack "$full_pack" --run "$work/ctrl07-replaced" --format json)"
-python3 - "$unanchored" <<'PY'
+pinned_json="$("$bin" verify --pack "$full_pack" --roster "$repo_root/config/profiles/ed25519/wave1-roster.v0.json" --run "$valid_run" --run-manifest-sha256 "$orig_sha" --format json)"
+python3 - "$unanchored" "$pinned_json" <<'PY'
 import json, sys
-doc = json.loads(sys.argv[1])
-assert doc["verification_level"] == "internal-consistency-against-pinned-pack"
-assert doc["run_origin_authenticated"] is False
+unp = json.loads(sys.argv[1])
+pin = json.loads(sys.argv[2])
+if unp["verification_level"] != "internal-consistency-against-pinned-pack":
+    raise SystemExit(f"unexpected unpinned verification_level: {unp}")
+if unp["run_manifest_pinned"] is not False or unp["run_origin_authenticated"] is not False:
+    raise SystemExit(f"unexpected unpinned flags: {unp}")
+if pin["verification_level"] != "pinned-pack-and-run":
+    raise SystemExit(f"unexpected pinned verification_level: {pin}")
+if pin["run_manifest_pinned"] is not True or pin["run_origin_authenticated"] is not False:
+    raise SystemExit(f"unexpected pinned flags (SHA-256 pin must not set run_origin_authenticated=true): {pin}")
 PY
-echo "PASS [CTRL-07b-unanchored-level-stamped]: verification_level=internal-consistency-against-pinned-pack"
+echo "PASS [CTRL-07b-pin-vs-origin-auth-separated]: run_manifest_pinned separated from run_origin_authenticated=false"
 
 # CTRL-07c: Duplicate subject_id rejected at both run (exit 2) and verify (exit 5)
 assert_exit_and_grep "CTRL-07c-duplicate-subject-run" 2 "duplicate-subject-id" \
@@ -456,4 +475,25 @@ assert_exit_and_grep "CTRL-07k2b-run-trailing-bracket-rejected" 5 "contradictory
 "$bin" validate --pack "$work/ctrl07-uint64-pack" >/dev/null
 echo "PASS [CTRL-07k3-uint64-high-seed-accepted]: seed=9223372036854775808 generate+validate exit=0"
 
-echo "ALL 7 NEGATIVE CONTROL GROUPS (37 SUB-ASSERTIONS) PASSED"
+# CTRL-07l: Markdown summary renders all 4 outcome axes (including ## 4. Telemetry for all 5 subjects)
+md_summary="$("$bin" summarize --pack "$full_pack" --roster "$repo_root/config/profiles/ed25519/wave1-roster.v0.json" --run "$valid_run" --run-manifest-sha256 "$orig_sha" --format markdown)"
+python3 - "$md_summary" <<'PY'
+import sys
+md = sys.argv[1]
+sections = ["## 1. Correctness", "## 2. Containment", "## 3. Migration Divergence", "## 4. Telemetry"]
+pos = -1
+for s in sections:
+    idx = md.find(s)
+    if idx < 0 or idx <= pos:
+        raise SystemExit(f"missing or out-of-order Markdown section: {s}")
+    pos = idx
+telem = md[pos:]
+for sub in ("rust-dalek-strict", "go-ed25519-strict", "go-stdlib", "rust-dalek-default", "go-zip215"):
+    if f"| `{sub}` |" not in telem:
+        raise SystemExit(f"missing subject {sub} in ## 4. Telemetry")
+if "ed25519consensus@v0.2.0" not in telem:
+    raise SystemExit("expected go-zip215 engine version v0.2.0 in ## 4. Telemetry")
+PY
+echo "PASS [CTRL-07l-markdown-four-axes-rendered]: all 4 Markdown outcome axes and 5 subject telemetry rows verified"
+
+echo "ALL 7 NEGATIVE CONTROL GROUPS (39 SUB-ASSERTIONS) PASSED"

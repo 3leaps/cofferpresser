@@ -9,7 +9,7 @@ import (
 
 // Populated via -ldflags when built by Makefile; falls back to embedded defaults.
 var (
-	Version   = "0.1.0"
+	Version   = "0.0.0"
 	Commit    = "dev"
 	BuildDate = "unknown"
 )

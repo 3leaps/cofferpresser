@@ -90,4 +90,18 @@ func TestEvaluateCaseStrictAndMigrationModes(t *testing.T) {
 	if rL2.Disposition != "rejected" || rL2.RefusalCode != "public-key-digest-mismatch" {
 		t.Fatalf("expected public-key-digest-mismatch on missing signed digest, got: %+v", rL2)
 	}
+
+	// 5. engineForMode reports module versions accurately per mode (e.g. v0.2.0 for ed25519consensus).
+	zipEng := engineForMode(modeZIP215)
+	if zipEng.LibraryName != "github.com/hdevalence/ed25519consensus" || zipEng.LibraryVersion != "v0.2.0" {
+		t.Fatalf("unexpected go-zip215 engine identity: %+v", zipEng)
+	}
+	stdEng := engineForMode(modeStdlib)
+	if stdEng.LibraryName != "crypto/ed25519" || stdEng.LibraryVersion != stdEng.Toolchain {
+		t.Fatalf("unexpected go-stdlib engine identity: %+v", stdEng)
+	}
+	strictEng := engineForMode(modeStrict)
+	if strictEng.LibraryName != "crypto/ed25519+filippo.io/edwards25519" || strictEng.CurveBackend != "filippo.io/edwards25519/v1.1.0" {
+		t.Fatalf("unexpected strict engine identity: %+v", strictEng)
+	}
 }

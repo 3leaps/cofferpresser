@@ -51,14 +51,19 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	}
 	rmSHA := pack.SHA256Prefixed(rmBytes)
 
+	// A caller-supplied --run-manifest-sha256 pins the expected manifest bytes
+	// (run_manifest_pinned=true, verification_level="pinned-pack-and-run"), but SHA-256
+	// comparison alone does not authenticate producer identity. Wave 1 keeps
+	// run_origin_authenticated=false until an independently verified producer binding is checked.
 	verLevel := "internal-consistency-against-pinned-pack"
-	originAuth := false
+	manifestPinned := false
+	const originAuth = false
 	if opts.ExpectedRunManifestSHA != "" {
 		if rmSHA != opts.ExpectedRunManifestSHA {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("run-manifest-anchor-mismatch: expected %s, got %s", opts.ExpectedRunManifestSHA, rmSHA)
 		}
 		verLevel = "pinned-pack-and-run"
-		originAuth = true
+		manifestPinned = true
 	}
 
 	rm, err := strictjson.DecodeRunManifest(rmBytes)
@@ -316,6 +321,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		EvidenceValid:          true,
 		QualificationPassed:    qualPassed,
 		VerificationLevel:      verLevel,
+		RunManifestPinned:      manifestPinned,
 		RunOriginAuthenticated: originAuth,
 		Status:                 pp.Status,
 		StagingNotice:          pp.StagingNotice,
@@ -492,6 +498,7 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		EvidenceValid:          vrep.EvidenceValid,
 		QualificationPassed:    vrep.QualificationPassed,
 		VerificationLevel:      vrep.VerificationLevel,
+		RunManifestPinned:      vrep.RunManifestPinned,
 		RunOriginAuthenticated: vrep.RunOriginAuthenticated,
 		Status:                 vrep.Status,
 		StagingNotice:          notice,
@@ -522,7 +529,7 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 	var md strings.Builder
 	fmt.Fprintf(&md, "# Cofferpresser Qualification Summary (`%s`)\n\n", sum.PackID)
 	fmt.Fprintf(&md, "> **Notice:** %s (`status: %s`, `payload_fixture_scope: %s`)\n\n", sum.StagingNotice, sum.Status, sum.PayloadFixtureScope)
-	fmt.Fprintf(&md, "- **Evidence Valid:** `%v` (`verification_level: %s`, `run_origin_authenticated: %v`)\n", sum.EvidenceValid, sum.VerificationLevel, sum.RunOriginAuthenticated)
+	fmt.Fprintf(&md, "- **Evidence Valid:** `%v` (`verification_level: %s`, `run_manifest_pinned: %v`, `run_origin_authenticated: %v`)\n", sum.EvidenceValid, sum.VerificationLevel, sum.RunManifestPinned, sum.RunOriginAuthenticated)
 	fmt.Fprintf(&md, "- **Qualification Passed:** `%v`\n", sum.QualificationPassed)
 	fmt.Fprintf(&md, "- **Pack SHA-256:** `%s`\n", sum.PackSHA256)
 	fmt.Fprintf(&md, "- **Purpose Profile SHA-256:** `%s`\n", sum.PurposeProfileSHA256)
@@ -533,6 +540,24 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 	}
 	fmt.Fprintf(&md, "\n## 2. Containment\n\n- **Supervision Passed:** `%v` | **Memory Containment:** `%s` (run uncontained on memory)\n\n", allSupervisionPassed, memStatus)
 	fmt.Fprintf(&md, "## 3. Migration Divergence\n\n- **Divergent Cases Observed Across Modes:** `%d`\n", len(divergentCases))
+	fmt.Fprintf(&md, "\n## 4. Telemetry\n\n")
+	fmt.Fprintf(&md, "- **Host:** `%s/%s` | **Go Toolchain:** `%s` | **Logical CPUs:** `%d`\n\n",
+		loaded.Manifest.Host.GOOS, loaded.Manifest.Host.GOARCH, loaded.Manifest.Host.GoVersion, loaded.Manifest.Host.NumCPU)
+	fmt.Fprintf(&md, "| Subject | Role | Driver | Mode | Engine | Wall (ms) | Peak RSS (B) | p50 (ns) | p95 (ns) | p99 (ns) |\n")
+	fmt.Fprintf(&md, "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	for _, ts := range telemSubjects {
+		engMap, _ := ts["self_reported_engine"].(map[string]any)
+		libName, _ := engMap["library_name"].(string)
+		libVer, _ := engMap["library_version"].(string)
+		engLabel := libName
+		if libVer != "" {
+			engLabel = libName + "@" + libVer
+		}
+		fmt.Fprintf(&md, "| `%s` | `%s` | `%s` | `%s` | `%s` | `%v` | `%v` | `%v` | `%v` | `%v` |\n",
+			ts["subject_id"], ts["subject_role"], ts["driver_id"], ts["selected_mode"],
+			engLabel, ts["wall_elapsed_ms"], ts["peak_rss_bytes"],
+			ts["p50_driver_ns"], ts["p95_driver_ns"], ts["p99_driver_ns"])
+	}
 	return sum, md.String(), 0, nil
 }
 

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/build-ledger.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "build_linkage_trust",
+    "builder_authority",
+    "trust_boundary_notice",
+    "lineage_manifest_sha256",
+    "binaries"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/build-ledger/v0"
+    },
+    "build_linkage_trust": {
+      "type": "string",
+      "enum": [
+        "trusted-builder-assertion"
+      ]
+    },
+    "builder_authority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_boundary_notice": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_manifest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "binaries": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "driver_id",
+          "source_dir",
+          "binary_sha256",
+          "lockfile_path",
+          "lockfile_sha256"
+        ],
+        "properties": {
+          "driver_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_dir": {
+            "type": "string",
+            "minLength": 1
+          },
+          "binary_sha256": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "lockfile_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lockfile_sha256": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

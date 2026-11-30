@@ -11,16 +11,21 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"runtime/debug"
 	"time"
 
 	"filippo.io/edwards25519"
 	"github.com/hdevalence/ed25519consensus"
 )
 
+var driverVersion = "0.0.0"
+
 const (
 	protocolVersion = "cofferpresser-driver/v0"
 	driverID        = "go-ed25519"
-	driverVersion   = "0.1.0"
+
+	edwards25519PinnedVer     = "v1.1.0"
+	ed25519ConsensusPinnedVer = "v0.2.0"
 
 	acceptedSuite  = "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0"
 	acceptedKeyRep = "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0"
@@ -45,6 +50,39 @@ type engineInfo struct {
 	NativeLineage    string `json:"native_lineage"`
 	AccelerationPath string `json:"acceleration_path"`
 	Toolchain        string `json:"toolchain"`
+}
+
+func depVersion(modulePath, fallback string) string {
+	if bi, ok := debug.ReadBuildInfo(); ok && bi != nil {
+		for _, dep := range bi.Deps {
+			if dep != nil && dep.Path == modulePath && dep.Version != "" && dep.Version != "(devel)" {
+				return dep.Version
+			}
+		}
+	}
+	return fallback
+}
+
+func engineForMode(mode string) engineInfo {
+	edVer := depVersion("filippo.io/edwards25519", edwards25519PinnedVer)
+	libName := "crypto/ed25519+filippo.io/edwards25519"
+	libVer := runtime.Version() + "+" + edVer
+	switch mode {
+	case modeStdlib:
+		libName = "crypto/ed25519"
+		libVer = runtime.Version()
+	case modeZIP215:
+		libName = "github.com/hdevalence/ed25519consensus"
+		libVer = depVersion("github.com/hdevalence/ed25519consensus", ed25519ConsensusPinnedVer)
+	}
+	return engineInfo{
+		LibraryName:      libName,
+		LibraryVersion:   libVer,
+		CurveBackend:     "filippo.io/edwards25519/" + edVer,
+		NativeLineage:    "go-edwards25519",
+		AccelerationPath: "pure-go-64bit",
+		Toolchain:        runtime.Version(),
+	}
 }
 
 type helloAck struct {
@@ -408,24 +446,13 @@ func main() {
 		os.Exit(2)
 	}
 
-	libName := "crypto/ed25519+filippo.io/edwards25519"
-	if mode == modeZIP215 {
-		libName = "github.com/hdevalence/ed25519consensus"
-	}
 	ack := helloAck{
 		Protocol:     protocolVersion,
 		Type:         "hello_ack",
 		DriverID:     driverID,
 		DriverVer:    driverVersion,
 		SelectedMode: mode,
-		Engine: engineInfo{
-			LibraryName:      libName,
-			LibraryVersion:   runtime.Version(),
-			CurveBackend:     "filippo.io/edwards25519/v1.1.0",
-			NativeLineage:    "go-edwards25519",
-			AccelerationPath: "pure-go-64bit",
-			Toolchain:        runtime.Version(),
-		},
+		Engine:       engineForMode(mode),
 		Capabilities: []string{
 			"op:verify-detached",
 			"op:decode-public-key",

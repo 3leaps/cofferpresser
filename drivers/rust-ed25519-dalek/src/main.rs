@@ -12,7 +12,7 @@ use std::time::Instant;
 
 const PROTOCOL_VERSION: &str = "cofferpresser-driver/v0";
 const DRIVER_ID: &str = "rust-ed25519-dalek";
-const DRIVER_VERSION: &str = "0.1.0";
+const DRIVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const ACCEPTED_SUITE: &str =
     "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0";

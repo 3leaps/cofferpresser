@@ -1364,18 +1364,22 @@ func AuthorReceipt(
 		return model.AuthoringReceipt{}, err
 	}
 	lmSHA := SHA256Prefixed(lmBytes)
-	var lm model.LineageManifest
-	if err := json.Unmarshal(lmBytes, &lm); err != nil {
-		return model.AuthoringReceipt{}, err
+	lm, err := strictjson.DecodeLineageManifest(lmBytes)
+	if err != nil {
+		return model.AuthoringReceipt{}, fmt.Errorf("unattested-oracle-binary: invalid lineage manifest: %w", err)
 	}
 
 	blBytes, err := strictjson.ReadBoundedFile(buildLedgerPath, strictjson.MaxDocumentBytes)
 	if err != nil {
 		return model.AuthoringReceipt{}, err
 	}
-	var bl model.BuildLedger
-	if err := json.Unmarshal(blBytes, &bl); err != nil {
-		return model.AuthoringReceipt{}, err
+	blSHA := SHA256Prefixed(blBytes)
+	bl, err := strictjson.DecodeBuildLedger(blBytes)
+	if err != nil {
+		return model.AuthoringReceipt{}, fmt.Errorf("unattested-oracle-binary: invalid build ledger: %w", err)
+	}
+	if bl.LineageManifestSHA256 != lmSHA {
+		return model.AuthoringReceipt{}, fmt.Errorf("unattested-oracle-binary: build ledger lineage_manifest_sha256 %s != %s", bl.LineageManifestSHA256, lmSHA)
 	}
 
 	// Verify Encoder A & Encoder B lineage independence.
@@ -1586,6 +1590,10 @@ func AuthorReceipt(
 		PurposeProfileSHA256:  ppSHA,
 		ResolvedRevisions:     resolvedRevs,
 		LineageManifestSHA256: lmSHA,
+		BuildLedgerSHA256:     blSHA,
+		BuildLinkageTrust:     bl.BuildLinkageTrust,
+		BuilderAuthority:      bl.BuilderAuthority,
+		TrustBoundaryNotice:   bl.TrustBoundaryNotice,
 		Encoders:              []model.AttestedEncoderRecord{attEncA, attEncB},
 		StrictOracles:         []model.AttestedDriverRecord{attDrvA, attDrvB},
 		LaxWitnesses: model.LaxWitnessSummary{

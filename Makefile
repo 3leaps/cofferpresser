@@ -17,10 +17,11 @@ version: ## Print current bare semver from VERSION
 build: ## Build Go coordinator and isolated Wave 1 Go/Rust/control subject drivers
 	@mkdir -p "$(DRV_DIR)"
 	CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/3leaps/cofferpresser/internal/buildinfo.Version=$(VERSION) -X github.com/3leaps/cofferpresser/internal/buildinfo.Commit=$(COMMIT)" -o "$(BIN_DIR)/cofferpresser" ./cmd/cofferpresser
-	cd drivers/go-ed25519 && CGO_ENABLED=0 go build -trimpath -o "$(DRV_DIR)/go-ed25519" .
-	cd drivers/test-fault-driver && CGO_ENABLED=0 go build -trimpath -o "$(DRV_DIR)/test-fault-driver" .
+	cd drivers/go-ed25519 && CGO_ENABLED=0 go build -trimpath -ldflags "-X main.driverVersion=$(VERSION)" -o "$(DRV_DIR)/go-ed25519" .
+	cd drivers/test-fault-driver && CGO_ENABLED=0 go build -trimpath -ldflags "-X main.driverVersion=$(VERSION)" -o "$(DRV_DIR)/test-fault-driver" .
 	cd drivers/rust-ed25519-dalek && cargo build --release --locked && cp target/release/rust-ed25519-dalek "$(DRV_DIR)/rust-ed25519-dalek"
 	"$(BIN_DIR)/cofferpresser" write-build-ledger \
+		--builder-authority "local-makefile-builder" \
 		--driver-bin rust-ed25519-dalek="$(DRV_DIR)/rust-ed25519-dalek" \
 		--driver-bin go-ed25519="$(DRV_DIR)/go-ed25519" \
 		--out "$(BIN_DIR)/build-ledger.v0.json" >/dev/null
@@ -40,6 +41,7 @@ lint: ## Run Go vet, Rust clippy (-D warnings), dependency boundary, and naming 
 	cd drivers/rust-ed25519-dalek && cargo clippy --all-targets --locked -- -D warnings
 	bash scripts/check-dep-boundary.sh
 	bash scripts/check-no-bare-coffer.sh
+	bash scripts/check-version-sync.sh
 
 test: ## Run Go unit tests, Go/Rust driver unit tests, and release-tag guard script tests
 	CGO_ENABLED=0 go test -v ./...
