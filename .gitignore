@@ -1,0 +1,54 @@
+# Build artifacts
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+coverage.out
+coverage.html
+*.test
+
+# SBOM artifacts (generated)
+sbom/
+
+# Go workspace and vendored dependencies
+go.work
+go.work.sum
+vendor/
+
+# Environment files (backstop only; sensitive data lives outside the repo tree)
+/.env
+/.env.local
+*.local
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local scratch / planning backstop (not a security boundary)
+.plans/
+**/.claude/settings.local.json
+.goneat/tools.local.yaml
+AGENTS.local.md
+AGENTS.*.local.md
+/.limensafe/
+
+# Temporary files and logs
+tmp/
+temp/
+*.tmp
+*.log
+logs/
+
+# Polyglot driver build caches
+__pycache__/
+*.pyc
+drivers/*/target/
+drivers/*/node_modules/

@@ -1,0 +1,30 @@
+# Cofferpresser
+
+Cryptographic qualification, differential conformance, and fault-containment harness across signing, hashing/digests, key encodings, key custody, and gated AEAD/KDF/envelope suites.
+
+**Status: pre-0.1.0 bootstrap (experimental).** Repository metadata, licensing, and contributor guidelines are initialized; the Go coordinator, out-of-process subject drivers, offline evidence verifier, and first-wave Ed25519 qualification suite are in initial development. Releases are source-only signed tags; no prebuilt binaries are published.
+
+## Scope
+
+Although *"coffer"* evokes a strongbox, `cofferpresser` is not restricted to storage or key custody: it exercises active cryptographic computation and conformance vectors across **digital signing and verification, canonical transcript hashing and digests, public-key decoding, OS and hardware key custody, and (when admitted) AEAD, KDF, and envelope suites**.
+
+`cofferpresser` qualifies cryptographic engines and verification seams (including [`3leaps/sysprims`](https://github.com/3leaps/sysprims) transcript/digest/verifier-dispatch contracts and [`3leaps/crucible`](https://github.com/3leaps/crucible) cryptographic profiles) inside isolated out-of-process drivers, authors dual-lineage conformance vector receipts, and verifies retained qualification runs offline. No production library, CLI, or service imports `cofferpresser`.
+
+Qualification reports preserve four distinct axes and never collapse them into a single composite score:
+
+- **Correctness:** verdict parity against the selected profile specification (`pass`, `fail`, `unsupported`, `inconclusive`).
+- **Containment:** bounded structured refusal versus process crash, hang, timeout, or memory-budget termination under malformed or hostile inputs.
+- **Migration divergence:** structured behavioral differences across specification variants and library defaults (for example strict RFC 8032 Ed25519 versus ZIP-215 verification semantics), recorded without treating any single library as the specification oracle.
+- **Telemetry:** signing, verification, hashing, and decoding latency, throughput, and peak memory observations bound to recorded binary, toolchain, acceleration, and host facts.
+
+## Key-Material Hygiene
+
+Committed packs and retained qualification runs hold **public material only** (public keys, canonical transcripts, digests, signatures, and published specification test vectors), paired with [`3leaps/synthcorpus`](https://github.com/3leaps/synthcorpus) synthetic fixture conventions and [`3leaps/decernor`](https://github.com/3leaps/decernor) artifact hygiene checks. Private keys are never committed; any live signing or throughput benchmark keys are ephemeral and generated strictly in external non-repository scratch directories.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) alongside the canonical [3leaps Crucible role catalog](https://github.com/3leaps/crucible/tree/daa9106d085caa3365dfb5e8e32578f5256e47b7/config/agentic/roles), [fierce-collaboration review standard](https://github.com/3leaps/crucible/blob/daa9106d085caa3365dfb5e8e32578f5256e47b7/docs/standards/fierce-collaboration-review.md), and [3 Leaps OSS Policies](https://github.com/3leaps/oss-policies).
+
+## License
+
+Licensed under either of [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT) at your option. See [NOTICE](NOTICE) for project name and trademark notices.
