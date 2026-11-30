@@ -21,6 +21,7 @@ type Options struct {
 	ExpectedPackSHA        string
 	PurposePath            string
 	ExpectedPurposeSHA     string
+	RosterPath             string
 	RunDir                 string
 	ExpectedRunManifestSHA string
 	RequirePass            bool
@@ -41,8 +42,8 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	if err != nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, err
 	}
-	if pm.PurposeProfileSHA256 != ppSHA {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("purpose-profile-mismatch: pack %s != caller purpose profile %s", pm.PurposeProfileSHA256, ppSHA)
+	if pm.PurposeProfileSHA256 != ppSHA || pm.PurposeProfileID != pp.PurposeProfileID || !pack.MapsEqual(pm.ResolvedRevisions, resolvedRevs) {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("purpose-profile-mismatch: pack identity/revisions differ from caller purpose profile")
 	}
 
 	rmBytes, err := os.ReadFile(filepath.Join(opts.RunDir, "run-manifest.json"))
@@ -65,11 +66,67 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	if err := json.Unmarshal(rmBytes, &rm); err != nil {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
 	}
-	if rm.PackSHA256 != pm.PackSHA256 {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("pack-run-authority-mismatch: run recorded pack %s != caller pack %s", rm.PackSHA256, pm.PackSHA256)
+	if rm.PackSHA256 != pm.PackSHA256 || rm.PackID != pm.PackID {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("pack-run-authority-mismatch: run recorded (%s, %s) != caller pack (%s, %s)", rm.PackID, rm.PackSHA256, pm.PackID, pm.PackSHA256)
 	}
-	if rm.PurposeProfileSHA256 != ppSHA {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("purpose-profile-mismatch: run recorded %s != caller purpose profile %s", rm.PurposeProfileSHA256, ppSHA)
+	if rm.PurposeProfileSHA256 != ppSHA || rm.PurposeProfileID != pp.PurposeProfileID || !pack.MapsEqual(rm.ResolvedRevisions, resolvedRevs) {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("purpose-profile-mismatch: run purpose profile or resolved_revisions mismatch caller purpose profile")
+	}
+	if len(rm.Subjects) == 0 {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: run contains zero subjects")
+	}
+
+	// Validate unique subject IDs, closed subject_role enum, and internal containment consistency.
+	knownSubjects := make(map[string]model.SubjectRunRecord, len(rm.Subjects))
+	for _, sub := range rm.Subjects {
+		if strings.TrimSpace(sub.SubjectKey) == "" {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: empty subject_id")
+		}
+		if _, dup := knownSubjects[sub.SubjectKey]; dup {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("duplicate-subject-id: run manifest contains duplicate subject_id %q", sub.SubjectKey)
+		}
+		if sub.SubjectRole != "qualification" && sub.SubjectRole != "migration-baseline" {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("invalid-subject-role: subject %q has invalid subject_role %q", sub.SubjectKey, sub.SubjectRole)
+		}
+		derivedContained := !sub.TimedOut &&
+			sub.Signal == "" &&
+			sub.ExitCode == 0 &&
+			sub.ProtocolFaultCode == "" &&
+			sub.SelectedMode != "" &&
+			sub.SelectedMode == sub.RequestedMode &&
+			sub.BinarySHA256Before != "" &&
+			sub.BinarySHA256Before == sub.BinarySHA256After
+		if sub.ContainmentPassed && !derivedContained {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subject %q claims containment_passed=true despite recorded fault/signal/exit/mode/digest mismatch", sub.SubjectKey)
+		}
+		knownSubjects[sub.SubjectKey] = sub
+	}
+
+	// Enforce caller-pinned expected roster when --roster is supplied.
+	if opts.RosterPath != "" {
+		rb, rerr := os.ReadFile(opts.RosterPath)
+		if rerr != nil {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("read roster %s: %w", opts.RosterPath, rerr)
+		}
+		var roster model.ExpectedRoster
+		if jerr := json.Unmarshal(rb, &roster); jerr != nil || roster.Schema != "cofferpresser/expected-roster/v0" {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("invalid expected roster %s", opts.RosterPath)
+		}
+		if len(roster.Subjects) != len(rm.Subjects) {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("subject-roster-mismatch: expected %d subjects, run has %d", len(roster.Subjects), len(rm.Subjects))
+		}
+		for _, exp := range roster.Subjects {
+			got, ok := knownSubjects[exp.SubjectID]
+			if !ok {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("subject-roster-mismatch: missing required subject %q", exp.SubjectID)
+			}
+			if got.SubjectRole != exp.SubjectRole || got.RequestedMode != exp.RequestedMode {
+				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf(
+					"subject-roster-mismatch: subject %q recorded (role=%s, mode=%s) != expected (role=%s, mode=%s)",
+					exp.SubjectID, got.SubjectRole, got.RequestedMode, exp.SubjectRole, exp.RequestedMode,
+				)
+			}
+		}
 	}
 
 	obsBytes, err := os.ReadFile(filepath.Join(opts.RunDir, rm.ObservationsFile))
@@ -80,7 +137,13 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: observations sha256 %s != manifest %s", actualObsSHA, rm.ObservationsSHA256)
 	}
 
-	obsBySub := make(map[string]map[string]model.CaseObservation)
+	caseIndex := make(map[string]int, len(vectors))
+	for idx, v := range vectors {
+		caseIndex[v.CaseID] = idx + 1
+	}
+
+	obsBySub := make(map[string]map[string]model.CaseObservation, len(rm.Subjects))
+	nextSeqBySub := make(map[string]int, len(rm.Subjects))
 	sc := bufio.NewScanner(bytes.NewReader(obsBytes))
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -92,10 +155,28 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		if err := json.Unmarshal(line, &ob); err != nil {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: malformed observation JSON: %w", err)
 		}
-		if obsBySub[ob.SubjectKey] == nil {
-			obsBySub[ob.SubjectKey] = make(map[string]model.CaseObservation)
+		if _, knownSub := knownSubjects[ob.SubjectKey]; !knownSub {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("unknown-observation-subject: observation references undeclared subject_id %q", ob.SubjectKey)
 		}
+		expectedSeq, knownCase := caseIndex[ob.CaseID]
+		if !knownCase {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("unknown-observation-case: observation references unknown case_id %q", ob.CaseID)
+		}
+		if obsBySub[ob.SubjectKey] == nil {
+			obsBySub[ob.SubjectKey] = make(map[string]model.CaseObservation, len(vectors))
+		}
+		if _, dupCase := obsBySub[ob.SubjectKey][ob.CaseID]; dupCase {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("duplicate-case-observation: duplicate observation for (%s, %s)", ob.SubjectKey, ob.CaseID)
+		}
+		wantSeq := nextSeqBySub[ob.SubjectKey] + 1
+		if ob.Seq != wantSeq || ob.Seq != expectedSeq {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("observation-sequence-mismatch: (%s, %s) seq=%d expected=%d", ob.SubjectKey, ob.CaseID, ob.Seq, expectedSeq)
+		}
+		nextSeqBySub[ob.SubjectKey] = wantSeq
 		obsBySub[ob.SubjectKey][ob.CaseID] = ob
+	}
+	if serr := sc.Err(); serr != nil {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: scanner error reading observations: %w", serr)
 	}
 
 	var verdicts []model.SubjectVerdict
@@ -105,21 +186,27 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	qualSubjectCount := 0
 
 	for _, sub := range rm.Subjects {
-		role, _ := sub.SelfReportedEngine["subject_role"].(string)
-		if role == "" {
-			role = "qualification"
-		}
-		isQualTarget := role == "qualification"
+		isQualTarget := sub.SubjectRole == "qualification"
 		if isQualTarget {
 			qualSubjectCount++
 		}
+
+		recomputedContained := !sub.TimedOut &&
+			sub.Signal == "" &&
+			sub.ExitCode == 0 &&
+			sub.ProtocolFaultCode == "" &&
+			sub.SelectedMode != "" &&
+			sub.SelectedMode == sub.RequestedMode &&
+			sub.BinarySHA256Before != "" &&
+			sub.BinarySHA256Before == sub.BinarySHA256After &&
+			sub.ContainmentPassed
 
 		sv := model.SubjectVerdict{
 			SubjectKey:        sub.SubjectKey,
 			RequestedMode:     sub.RequestedMode,
 			TotalCases:        len(vectors),
 			ApplicableCases:   len(vectors),
-			ContainmentPassed: sub.ContainmentPassed && (sub.BinarySHA256Before == sub.BinarySHA256After) && sub.BinarySHA256Before != "",
+			ContainmentPassed: recomputedContained,
 			MemoryContainment: sub.MemoryContainment,
 			ClassPassCounts:   make(map[string]int),
 			ClassFailCounts:   make(map[string]int),
@@ -148,6 +235,8 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 				sv.FailedCases++
 				sv.ClassFailCounts[vec.CaseClass]++
 				if sv.ContainmentPassed {
+					allContainmentOK = false
+					sv.ContainmentPassed = false
 					diags = append(diags, model.Diagnostic{
 						Code:       "missing-case-observation",
 						SubjectKey: sub.SubjectKey,
@@ -193,7 +282,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		PackSHA256:             pm.PackSHA256,
 		PurposeProfileID:       pp.PurposeProfileID,
 		PurposeProfileSHA256:   ppSHA,
-		ResolvedRevisions:      resolvedRevs,
+		ResolvedRevisions:      rm.ResolvedRevisions,
 		RunManifestSHA256:      rmSHA,
 		Subjects:               verdicts,
 		Diagnostics:            diags,
@@ -225,16 +314,11 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		return model.SummarizeReport{}, "", code, err
 	}
 
-	// 1. Correctness axis
 	corrSubjects := make([]map[string]any, 0, len(vrep.Subjects))
 	for i, sv := range vrep.Subjects {
-		role, _ := loaded.Manifest.Subjects[i].SelfReportedEngine["subject_role"].(string)
-		if role == "" {
-			role = "qualification"
-		}
 		corrSubjects = append(corrSubjects, map[string]any{
 			"subject_id":         sv.SubjectKey,
-			"subject_role":       role,
+			"subject_role":       loaded.Manifest.Subjects[i].SubjectRole,
 			"requested_mode":     sv.RequestedMode,
 			"total_cases":        sv.TotalCases,
 			"applicable_cases":   sv.ApplicableCases,
@@ -248,20 +332,20 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		})
 	}
 
-	// 2. Containment axis (memory explicitly "unavailable" when memory_enforced == false)
 	memStatus := "unavailable"
 	if loaded.Manifest.Budgets.MemoryEnforced {
 		memStatus = "enforced"
 	}
-	contSubjects := make([]map[string]any, 0, len(loaded.Manifest.Subjects))
+	contSubjects := make([]map[string]any, 0, len(vrep.Subjects))
 	allSupervisionPassed := true
-	for _, s := range loaded.Manifest.Subjects {
-		if !s.ContainmentPassed {
+	for i, s := range loaded.Manifest.Subjects {
+		sv := vrep.Subjects[i]
+		if !sv.ContainmentPassed {
 			allSupervisionPassed = false
 		}
 		contSubjects = append(contSubjects, map[string]any{
 			"subject_id":           s.SubjectKey,
-			"containment_passed":   s.ContainmentPassed,
+			"containment_passed":   sv.ContainmentPassed,
 			"memory_containment":   memStatus,
 			"binary_sha256_before": s.BinarySHA256Before,
 			"binary_sha256_after":  s.BinarySHA256After,
@@ -288,7 +372,6 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		"subjects": contSubjects,
 	}
 
-	// 3. Migration divergence axis
 	var divergentCases []map[string]any
 	classDivCounts := make(map[string]int)
 	for _, vec := range vectors {
@@ -318,7 +401,6 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		divergentCases = []map[string]any{}
 	}
 
-	// 4. Telemetry axis
 	telemSubjects := make([]map[string]any, 0, len(loaded.Manifest.Subjects))
 	for _, s := range loaded.Manifest.Subjects {
 		var durations []int64
@@ -330,6 +412,7 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 		sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
 		telemSubjects = append(telemSubjects, map[string]any{
 			"subject_id":           s.SubjectKey,
+			"subject_role":         s.SubjectRole,
 			"driver_id":            s.DriverID,
 			"selected_mode":        s.SelectedMode,
 			"binary_sha256":        s.BinarySHA256Before,
@@ -388,9 +471,9 @@ func Summarize(opts Options) (model.SummarizeReport, string, int, error) {
 	fmt.Fprintf(&md, "- **Pack SHA-256:** `%s`\n", sum.PackSHA256)
 	fmt.Fprintf(&md, "- **Purpose Profile SHA-256:** `%s`\n", sum.PurposeProfileSHA256)
 	fmt.Fprintf(&md, "- **Run Manifest SHA-256:** `%s`\n\n", sum.RunManifestSHA256)
-	fmt.Fprintf(&md, "## 1. Correctness\n\n| Subject | Mode | Passed / Total | Correctness Passed |\n| --- | --- | --- | --- |\n")
-	for _, sv := range vrep.Subjects {
-		fmt.Fprintf(&md, "| `%s` | `%s` | `%d / %d` | `%v` |\n", sv.SubjectKey, sv.RequestedMode, sv.PassedCases, sv.TotalCases, sv.CorrectnessPassed)
+	fmt.Fprintf(&md, "## 1. Correctness\n\n| Subject | Role | Mode | Passed / Total | Correctness Passed |\n| --- | --- | --- | --- | --- |\n")
+	for i, sv := range vrep.Subjects {
+		fmt.Fprintf(&md, "| `%s` | `%s` | `%s` | `%d / %d` | `%v` |\n", sv.SubjectKey, loaded.Manifest.Subjects[i].SubjectRole, sv.RequestedMode, sv.PassedCases, sv.TotalCases, sv.CorrectnessPassed)
 	}
 	fmt.Fprintf(&md, "\n## 2. Containment\n\n- **Supervision Passed:** `%v` | **Memory Containment:** `%s` (run uncontained on memory)\n\n", allSupervisionPassed, memStatus)
 	fmt.Fprintf(&md, "## 3. Migration Divergence\n\n- **Divergent Cases Observed Across Modes:** `%d`\n", len(divergentCases))

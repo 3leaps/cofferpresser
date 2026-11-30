@@ -2,14 +2,14 @@
 
 Cryptographic qualification, differential conformance, and fault-containment harness across signing, hashing/digests, key encodings, key custody, and gated AEAD/KDF/envelope suites.
 
-**Status: experimental (v0.1.0).** Implements Wave 1 `Ed25519` qualification: deterministic pack generation from pinned public-only `RFC 8032 §7.1`, `Project Wycheproof`, and `ZIP-215` corpora, dual-encoder RFC 8785 JCS transcript canonicalization (`3leaps/canonprims` + independent Python stdlib JCS), isolated out-of-process Rust (`ed25519-dalek` strict + ZIP-215 modes) and pure-Go (`crypto/ed25519` + `filippo.io/edwards25519` strict, stdlib, and `ed25519consensus` ZIP-215 modes) drivers, lineage-attested authoring receipts, and offline evidence verification across all four outcome axes. `P-256` (`ES256`), OS/hardware key-custody suites, and gated AEAD/KDF/envelope suites are planned for later waves. Releases are source-only signed tags; no prebuilt binaries are published.
+**Status: experimental (v0.1.0).** Implements Wave 1 `Ed25519` qualification: deterministic pack generation from pinned public-only `RFC 8032 §7.1`, `Project Wycheproof`, and `ZIP-215` corpora, dual-encoder RFC 8785 JCS transcript canonicalization (`3leaps/canonprims` + independent Python stdlib JCS), isolated out-of-process Rust (`ed25519-dalek` strict + default `VerifyingKey::verify` modes) and pure-Go (`crypto/ed25519` + `filippo.io/edwards25519` strict, stdlib, and `ed25519consensus` ZIP-215 modes) drivers, lineage-attested authoring receipts, and offline evidence verification across all four outcome axes. `P-256` (`ES256`), OS/hardware key-custody suites, and gated AEAD/KDF/envelope suites are planned for later waves. Releases are source-only signed tags; no prebuilt binaries are published.
 
 ## Quick Start
 
 ```sh
 make check
-./bin/cofferpresser verify --pack packs/ed25519-wave1-full --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --require-pass
-./bin/cofferpresser summarize --pack packs/ed25519-wave1-full --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --format markdown
+./bin/cofferpresser verify --pack packs/ed25519-wave1-full --roster config/profiles/ed25519/wave1-roster.v0.json --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --require-pass
+./bin/cofferpresser summarize --pack packs/ed25519-wave1-full --roster config/profiles/ed25519/wave1-roster.v0.json --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --format markdown
 ```
 
 ## Scope

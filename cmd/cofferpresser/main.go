@@ -128,9 +128,13 @@ func runCLI(args []string) int {
 			fmt.Fprintf(os.Stderr, "validate error: %v\n", err)
 			return 3
 		}
-		_, ppSHA, _, err := pack.LoadAndVerifyPurposeProfile(*repoRoot, *purpose, m.PurposeProfileSHA256)
+		pp, ppSHA, resolvedRevs, err := pack.LoadAndVerifyPurposeProfile(*repoRoot, *purpose, m.PurposeProfileSHA256)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "validate error: %v\n", err)
+			return 3
+		}
+		if m.PurposeProfileID != pp.PurposeProfileID || !pack.MapsEqual(m.ResolvedRevisions, resolvedRevs) {
+			fmt.Fprintf(os.Stderr, "validate error: purpose-profile-mismatch: pack revisions/profile do not match caller purpose profile\n")
 			return 3
 		}
 		if *format == "json" {
@@ -303,6 +307,7 @@ func runCLI(args []string) int {
 		packSHA := fs.String("pack-sha256", "", "expected pack_sha256")
 		purpose := fs.String("purpose-profile", "config/profiles/ed25519/purpose-profile.v0.json", "purpose profile JSON")
 		purposeSHA := fs.String("purpose-profile-sha256", "", "expected purpose_profile_sha256")
+		roster := fs.String("roster", "", "caller-pinned expected subject roster JSON")
 		runDir := fs.String("run", "", "retained run directory")
 		runSHA := fs.String("run-manifest-sha256", "", "caller-pinned run-manifest.json sha256")
 		reqPass := fs.Bool("require-pass", false, "exit 4/5 when qualification_passed is false")
@@ -316,6 +321,7 @@ func runCLI(args []string) int {
 			ExpectedPackSHA:        *packSHA,
 			PurposePath:            *purpose,
 			ExpectedPurposeSHA:     *purposeSHA,
+			RosterPath:             *roster,
 			RunDir:                 *runDir,
 			ExpectedRunManifestSHA: *runSHA,
 			RequirePass:            *reqPass,
@@ -337,6 +343,7 @@ func runCLI(args []string) int {
 		packSHA := fs.String("pack-sha256", "", "expected pack_sha256")
 		purpose := fs.String("purpose-profile", "config/profiles/ed25519/purpose-profile.v0.json", "purpose profile JSON")
 		purposeSHA := fs.String("purpose-profile-sha256", "", "expected purpose_profile_sha256")
+		roster := fs.String("roster", "", "caller-pinned expected subject roster JSON")
 		runDir := fs.String("run", "", "retained run directory")
 		runSHA := fs.String("run-manifest-sha256", "", "caller-pinned run-manifest.json sha256")
 		format := fs.String("format", "json", "output format: json | markdown")
@@ -349,6 +356,7 @@ func runCLI(args []string) int {
 			ExpectedPackSHA:        *packSHA,
 			PurposePath:            *purpose,
 			ExpectedPurposeSHA:     *purposeSHA,
+			RosterPath:             *roster,
 			RunDir:                 *runDir,
 			ExpectedRunManifestSHA: *runSHA,
 		})

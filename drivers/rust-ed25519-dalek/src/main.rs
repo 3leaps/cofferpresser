@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
 use curve25519_dalek::constants::ED25519_BASEPOINT_POINT;
-use curve25519_dalek::edwards::CompressedEdwardsY;
+use curve25519_dalek::edwards::{CompressedEdwardsY, EdwardsPoint};
 use curve25519_dalek::scalar::Scalar;
+use curve25519_dalek::traits::Identity;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256, Sha512};
@@ -20,7 +21,6 @@ const ACCEPTED_KEY_REP: &str = "urn:3leaps:crucible:identity-evidence:key-rep:ed
 const MODE_STRICT: &str = "ed25519-rfc8032-strict";
 const MODE_DALEK_DEFAULT: &str = "ed25519-dalek-default";
 
-// p = 2^255 - 19 in little-endian 32 bytes: ed ff ff ... ff 7f
 const FIELD_PRIME_LE: [u8; 32] = [
     0xed, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
@@ -101,21 +101,40 @@ struct CaseResponse {
     driver_elapsed_ns: u128,
 }
 
-#[derive(Deserialize)]
-struct EnvelopeProbe {
+struct StrictL2Envelope {
     domain: String,
-    #[serde(default)]
+    proof_suite_id: String,
+    key_representation_id: String,
     public_key_digest: String,
 }
 
+fn parse_strict_l2_envelope(msg_bytes: &[u8]) -> Option<StrictL2Envelope> {
+    let val: serde_json::Value = serde_json::from_slice(msg_bytes).ok()?;
+    let obj = val.as_object()?;
+    let domain = obj.get("domain")?.as_str()?.to_string();
+    if domain.is_empty() {
+        return None;
+    }
+    let get_opt_str = |k: &str| -> String {
+        obj.get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    Some(StrictL2Envelope {
+        domain,
+        proof_suite_id: get_opt_str("proof_suite_id"),
+        key_representation_id: get_opt_str("key_representation_id"),
+        public_key_digest: get_opt_str("public_key_digest"),
+    })
+}
+
 fn is_y_canonical_and_not_neg_zero(bytes: &[u8; 32]) -> Result<(), &'static str> {
-    // Reject -0: y == 0 with sign bit 1.
     if bytes[..31].iter().all(|&b| b == 0) && bytes[31] == 0x80 {
         return Err("non-canonical -0 encoding");
     }
     let mut y = *bytes;
     y[31] &= 0x7f;
-    // Little-endian comparison: compare from MSB (index 31) down to 0 against p = 2^255 - 19.
     for i in (0..32).rev() {
         if y[i] < FIELD_PRIME_LE[i] {
             return Ok(());
@@ -173,7 +192,7 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
         );
     }
 
-    // Precedence Step 1: Suite and key-representation pins.
+    // Precedence Step 1: Request suite and key-representation pins.
     if req.operation == "verify-detached" && req.proof_suite_id != ACCEPTED_SUITE {
         return finish(
             "rejected",
@@ -191,28 +210,29 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
         );
     }
 
-    let msg_bytes = match hex::decode(&req.transcript_hex) {
-        Ok(b) => b,
-        Err(_) => {
-            return finish(
-                "rejected",
-                Some("proof-malformed"),
-                Some("invalid transcript hex"),
-                start.elapsed().as_nanos(),
-            )
-        }
-    };
-
-    // Precedence Step 2: Signed transcript.domain == expected_domain on Layer-2 cases.
-    let mut env_pk_digest = String::new();
+    // Precedence Step 2 (Layer-2): Decode signed envelope, verify domain == expected_domain,
+    // and bind signed proof_suite_id and key_representation_id to request context.
+    let mut l2_pk_digest = String::new();
+    let mut msg_bytes: Vec<u8> = Vec::new();
     if req.case_layer == "L2" {
-        let env: EnvelopeProbe = match serde_json::from_slice(&msg_bytes) {
-            Ok(e) => e,
+        msg_bytes = match hex::decode(&req.transcript_hex) {
+            Ok(b) => b,
             Err(_) => {
                 return finish(
                     "rejected",
                     Some("domain-mismatch"),
-                    Some("invalid L2 envelope JSON"),
+                    Some("invalid L2 transcript hex"),
+                    start.elapsed().as_nanos(),
+                )
+            }
+        };
+        let env = match parse_strict_l2_envelope(&msg_bytes) {
+            Some(e) => e,
+            None => {
+                return finish(
+                    "rejected",
+                    Some("domain-mismatch"),
+                    Some("invalid L2 envelope JSON or missing domain"),
                     start.elapsed().as_nanos(),
                 )
             }
@@ -225,10 +245,26 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
                 start.elapsed().as_nanos(),
             );
         }
-        env_pk_digest = env.public_key_digest;
+        if req.operation == "verify-detached" && env.proof_suite_id != req.proof_suite_id {
+            return finish(
+                "rejected",
+                Some("unsupported-crypto-suite"),
+                Some("signed transcript.proof_suite_id != request proof_suite_id"),
+                start.elapsed().as_nanos(),
+            );
+        }
+        if env.key_representation_id != req.key_representation_id {
+            return finish(
+                "rejected",
+                Some("unsupported-key-representation"),
+                Some("signed transcript.key_representation_id != request key_representation_id"),
+                start.elapsed().as_nanos(),
+            );
+        }
+        l2_pk_digest = env.public_key_digest;
     }
 
-    // Precedence Step 3: Public key representation check.
+    // Precedence Step 3: Public key representation check (evaluated BEFORE signature or L1 message hex).
     let pk_vec = match hex::decode(&req.public_key_hex) {
         Ok(b) if b.len() == 32 => b,
         _ => {
@@ -283,16 +319,15 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
         return finish("accepted", None, None, start.elapsed().as_nanos());
     }
 
-    // Precedence Step 4: public_key_digest check on Layer-2 cases.
+    // Precedence Step 4 (Layer-2): Require non-empty signed public_key_digest AND sideband public_key_digest
+    // to both equal the computed domain-separated digest (no empty-string exemption).
     if req.case_layer == "L2" {
         let expected_digest = compute_public_key_digest(&req.key_representation_id, &pk_arr);
-        if req.public_key_digest != expected_digest
-            || (!env_pk_digest.is_empty() && env_pk_digest != expected_digest)
-        {
+        if req.public_key_digest != expected_digest || l2_pk_digest != expected_digest {
             return finish(
                 "rejected",
                 Some("public-key-digest-mismatch"),
-                Some("public_key_digest mismatch"),
+                Some("public_key_digest mismatch or missing in signed envelope"),
                 start.elapsed().as_nanos(),
             );
         }
@@ -317,6 +352,21 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
     let mut s_arr = [0u8; 32];
     s_arr.copy_from_slice(&sig_arr[32..]);
 
+    // Precedence Step 6: Decode L1 message bytes and evaluate R, S, and verification equation.
+    if req.case_layer != "L2" {
+        msg_bytes = match hex::decode(&req.transcript_hex) {
+            Ok(b) => b,
+            Err(_) => {
+                return finish(
+                    "rejected",
+                    Some("proof-invalid"),
+                    Some("invalid L1 transcript hex"),
+                    start.elapsed().as_nanos(),
+                )
+            }
+        };
+    }
+
     let iters = req.iterations.max(1);
     let verify_start = Instant::now();
     let mut verified = false;
@@ -325,7 +375,6 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
     for _ in 0..iters {
         match mode {
             MODE_STRICT => {
-                // Explicit canonical R byte check (verify_strict point comparison alone does not enforce canonical R bytes).
                 if let Err(reason) = check_canonical_non_small_order_point(&r_arr) {
                     verified = false;
                     fail_detail = reason;
@@ -346,7 +395,9 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
                 }
             }
             MODE_DALEK_DEFAULT => {
-                // ed25519-dalek v2 Verifier::verify implements ZIP-215 cofactored verification (legacy_compatibility OFF).
+                // ed25519-dalek 2.2.0 Verifier::verify computes compressed R_expected = [S]B - [k]A
+                // and compares bytes without rejecting small-order A/R (legacy_compatibility OFF);
+                // it is NOT ZIP-215 cofactored verification.
                 if Option::<Scalar>::from(Scalar::from_canonical_bytes(s_arr)).is_none() {
                     verified = false;
                     fail_detail = "S >= L";
@@ -376,7 +427,7 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
     finish("accepted", None, None, elapsed)
 }
 
-fn run_scratch_sign(mixed_r: bool) {
+fn run_scratch_sign(flag_mode: &str) {
     #[derive(Deserialize)]
     struct ScratchIn {
         seed_hex: String,
@@ -400,7 +451,39 @@ fn run_scratch_sign(mixed_r: bool) {
     };
     let mut seed = [0u8; 32];
     seed.copy_from_slice(&seed_vec);
-    if mixed_r {
+
+    if flag_mode == "--scratch-sign-small-r" {
+        let mut s_wide = [0u8; 64];
+        s_wide[..32].copy_from_slice(&seed);
+        s_wide[32..].copy_from_slice(&seed);
+        let s_scalar = Scalar::from_bytes_mod_order_wide(&s_wide);
+        let a_pt = ED25519_BASEPOINT_POINT * s_scalar;
+        let r_pt = EdwardsPoint::identity();
+        let a_bytes = a_pt.compress().to_bytes();
+        let r_bytes = r_pt.compress().to_bytes();
+
+        let mut kh = Sha512::new();
+        kh.update(r_bytes);
+        kh.update(a_bytes);
+        kh.update(&msg);
+        let k_digest = kh.finalize();
+        let mut k_wide = [0u8; 64];
+        k_wide.copy_from_slice(&k_digest);
+        let k_scalar = Scalar::from_bytes_mod_order_wide(&k_wide);
+        let s_out = k_scalar * s_scalar;
+
+        let mut sig_bytes = [0u8; 64];
+        sig_bytes[..32].copy_from_slice(&r_bytes);
+        sig_bytes[32..].copy_from_slice(&s_out.to_bytes());
+        let out = serde_json::json!({
+            "public_key_hex": hex::encode(a_bytes),
+            "signature_hex": hex::encode(sig_bytes),
+        });
+        println!("{}", out);
+        return;
+    }
+
+    if flag_mode == "--scratch-sign-mixed-r" {
         let mut s_wide = [0u8; 64];
         s_wide[..32].copy_from_slice(&seed);
         s_wide[32..].copy_from_slice(&seed);
@@ -448,6 +531,7 @@ fn run_scratch_sign(mixed_r: bool) {
         println!("{}", out);
         return;
     }
+
     let sk = SigningKey::from_bytes(&seed);
     let vk = sk.verifying_key();
     let sig = sk.sign(&msg);
@@ -460,8 +544,12 @@ fn run_scratch_sign(mixed_r: bool) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() == 2 && (args[1] == "--scratch-sign" || args[1] == "--scratch-sign-mixed-r") {
-        run_scratch_sign(args[1] == "--scratch-sign-mixed-r");
+    if args.len() == 2
+        && (args[1] == "--scratch-sign"
+            || args[1] == "--scratch-sign-mixed-r"
+            || args[1] == "--scratch-sign-small-r")
+    {
+        run_scratch_sign(&args[1]);
         return;
     }
 

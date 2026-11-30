@@ -27,11 +27,17 @@ type SubjectSpec struct {
 
 // ParseSubjectSpec parses "<key>=<abs_exec_path>:<requested_mode>[;<arg1>;<arg2>]".
 func ParseSubjectSpec(raw string, role string) (SubjectSpec, error) {
+	if role != "qualification" && role != "migration-baseline" {
+		return SubjectSpec{}, fmt.Errorf("invalid subject role %q", role)
+	}
 	eq := strings.IndexByte(raw, '=')
 	if eq <= 0 {
 		return SubjectSpec{}, fmt.Errorf("invalid subject spec %q (expected key=/abs/path:mode)", raw)
 	}
 	key := strings.TrimSpace(raw[:eq])
+	if key == "" {
+		return SubjectSpec{}, fmt.Errorf("empty subject_id in %q", raw)
+	}
 	rest := raw[eq+1:]
 	var extraArgs []string
 	if semi := strings.IndexByte(rest, ';'); semi >= 0 {
@@ -89,6 +95,18 @@ func ExecuteRun(opts RunOptions) (RunReceipt, int, error) {
 	if len(opts.Subjects) == 0 {
 		return RunReceipt{}, 2, fmt.Errorf("at least one --subject is required")
 	}
+	// Reject duplicate subject IDs before execution.
+	seenIDs := make(map[string]bool, len(opts.Subjects))
+	for _, sp := range opts.Subjects {
+		if sp.Role != "qualification" && sp.Role != "migration-baseline" {
+			return RunReceipt{}, 2, fmt.Errorf("invalid subject role %q for %q", sp.Role, sp.Key)
+		}
+		if seenIDs[sp.Key] {
+			return RunReceipt{}, 2, fmt.Errorf("duplicate-subject-id: subject %q specified more than once", sp.Key)
+		}
+		seenIDs[sp.Key] = true
+	}
+
 	if _, err := os.Stat(opts.OutDir); err == nil {
 		return RunReceipt{}, 2, fmt.Errorf("output directory %q already exists (refusing to overwrite)", opts.OutDir)
 	}
@@ -101,8 +119,8 @@ func ExecuteRun(opts RunOptions) (RunReceipt, int, error) {
 	if err != nil {
 		return RunReceipt{}, 3, err
 	}
-	if pm.PurposeProfileSHA256 != ppSHA {
-		return RunReceipt{}, 3, fmt.Errorf("purpose-profile-mismatch: pack expects %s, supplied %s", pm.PurposeProfileSHA256, ppSHA)
+	if pm.PurposeProfileSHA256 != ppSHA || pm.PurposeProfileID != pp.PurposeProfileID || !pack.MapsEqual(pm.ResolvedRevisions, resolvedRevs) {
+		return RunReceipt{}, 3, fmt.Errorf("purpose-profile-mismatch: pack revisions/profile do not match caller purpose profile")
 	}
 
 	budgets := model.ContainmentBudgets{
@@ -130,14 +148,10 @@ func ExecuteRun(opts RunOptions) (RunReceipt, int, error) {
 	var allObs []model.CaseObservation
 
 	for _, sp := range opts.Subjects {
-		rec, obs, rerr := driver.RunSession(sp.Key, sp.ExecPath, sp.Args, runID, sp.RequestedMode, vectors, budgets)
+		rec, obs, rerr := driver.RunSession(sp.Key, sp.Role, sp.ExecPath, sp.Args, runID, sp.RequestedMode, vectors, budgets)
 		if rerr != nil {
 			return RunReceipt{}, 1, rerr
 		}
-		if rec.SelfReportedEngine == nil {
-			rec.SelfReportedEngine = map[string]any{}
-		}
-		rec.SelfReportedEngine["subject_role"] = sp.Role
 		subjectRecords = append(subjectRecords, rec)
 		allObs = append(allObs, obs...)
 	}
@@ -193,7 +207,6 @@ func ExecuteRun(opts RunOptions) (RunReceipt, int, error) {
 	}
 	rmSHA := pack.SHA256Prefixed(rmBytes)
 
-	// Run decernor artifact hygiene gate over retained run directory when available.
 	decBin := strings.TrimSpace(opts.DecernorBin)
 	if decBin == "" {
 		decBin = os.Getenv("COFFERPRESSER_DECERNOR_BIN")

@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | oversize-frame | wrong-selected-mode | sigabrt | sleep-hang | substitute-refusal | unexpected-unsupported")
+	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | unterminated-valid-json | oversize-frame | wrong-selected-mode | sigabrt | sleep-hang | stdin-stall | substitute-refusal | unexpected-unsupported")
 	flag.Parse()
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -57,6 +57,12 @@ func main() {
 	}
 	_ = json.NewEncoder(os.Stdout).Encode(ack)
 
+	if *faultMode == "stdin-stall" {
+		// Stop reading stdin completely to test parent write/read deadline supervision.
+		time.Sleep(10 * time.Second)
+		return
+	}
+
 	for scanner.Scan() {
 		var req struct {
 			Type   string `json:"type"`
@@ -72,6 +78,11 @@ func main() {
 			_, _ = os.Stdout.WriteString(`{"type":"case_response","seq":1,"case_id":"truncated`)
 			_ = os.Stdout.Sync()
 			os.Exit(1)
+		case "unterminated-valid-json":
+			// Valid JSON without trailing LF before EOF must be rejected.
+			fmt.Printf("{\"type\":\"case_response\",\"seq\":%d,\"case_id\":%q,\"disposition\":\"rejected\",\"refusal_code\":\"proof-invalid\",\"driver_elapsed_ns\":100}", req.Seq, req.CaseID)
+			_ = os.Stdout.Sync()
+			os.Exit(0)
 		case "oversize-frame":
 			pad := strings.Repeat("A", 300*1024)
 			fmt.Printf("{\"type\":\"case_response\",\"seq\":%d,\"case_id\":%q,\"disposition\":\"rejected\",\"refusal_code\":\"proof-invalid\",\"detail\":%q}\n", req.Seq, req.CaseID, pad)

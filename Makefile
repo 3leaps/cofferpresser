@@ -57,6 +57,7 @@ check: fmt-check lint build test verify-controls hygiene-check ## Run full non-m
 	@RUN_SHA="$$(tr -d '[:space:]' < runs/wave1-ed25519-v0.run-manifest-sha256)"; \
 	"$(BIN_DIR)/cofferpresser" verify \
 		--pack "$(CURDIR)/packs/ed25519-wave1-full" \
+		--roster "$(CURDIR)/config/profiles/ed25519/wave1-roster.v0.json" \
 		--run "$(CURDIR)/runs/wave1-ed25519-v0" \
 		--run-manifest-sha256 "$$RUN_SHA" \
 		--require-pass >/dev/null

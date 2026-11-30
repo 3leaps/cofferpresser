@@ -48,6 +48,15 @@ def main() -> int:
         "lineage-manifest.v0.schema.json",
         "lineage-manifest",
     )
+    roster_doc = json.loads((repo / "config/profiles/ed25519/wave1-roster.v0.json").read_bytes())
+    check_against_schema(
+        roster_doc,
+        "expected-roster.v0.schema.json",
+        "wave1-roster",
+    )
+    for idx, entry in enumerate(roster_doc.get("subjects", [])):
+        assert set(entry.keys()) == {"subject_id", "subject_role", "requested_mode"}, f"wave1-roster[{idx}] invalid keys"
+        assert entry["subject_role"] in ("qualification", "migration-baseline"), f"wave1-roster[{idx}] invalid role"
     for pack_name in ("identity-evidence-v0-ed25519", "ed25519-wave1-full"):
         pdir = repo / "packs" / pack_name
         check_against_schema(
@@ -55,17 +64,29 @@ def main() -> int:
             "pack-manifest.v0.schema.json",
             f"{pack_name}/MANIFEST.json",
         )
+        ar_doc = json.loads((pdir / "authoring-receipt.v0.json").read_bytes())
         check_against_schema(
-            json.loads((pdir / "authoring-receipt.v0.json").read_bytes()),
+            ar_doc,
             "authoring-receipt.v0.schema.json",
             f"{pack_name}/authoring-receipt.v0.json",
         )
+        expected_lw_keys = {
+            "stdlib_small_order_accepted_cases",
+            "non_small_order_r_small_order_a_cases",
+            "small_order_r_equation_valid_cases",
+            "dalek_default_accepted_cases",
+            "go_zip215_accepted_cases",
+        }
+        assert set(ar_doc.get("lax_witnesses", {}).keys()) == expected_lw_keys, f"{pack_name} lax_witnesses schema mismatch"
     run_dir = repo / "runs/wave1-ed25519-v0"
+    rm_doc = json.loads((run_dir / "run-manifest.json").read_bytes())
     check_against_schema(
-        json.loads((run_dir / "run-manifest.json").read_bytes()),
+        rm_doc,
         "run-manifest.v0.schema.json",
         "runs/wave1-ed25519-v0/run-manifest.json",
     )
+    for sub in rm_doc.get("subjects", []):
+        assert sub.get("subject_role") in ("qualification", "migration-baseline"), f"subject {sub.get('subject_id')} missing closed subject_role"
     bin_path = repo / "bin/cofferpresser"
     if bin_path.exists():
         run_sha = (repo / "runs/wave1-ed25519-v0.run-manifest-sha256").read_text().strip()

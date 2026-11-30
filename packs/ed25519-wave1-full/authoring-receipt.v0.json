@@ -1,14 +1,14 @@
 {
   "schema": "cofferpresser/authoring-receipt/v0",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:995bb6dfd9a3dd2fc6fc51f896b097db4d4bd641ebf183ddd629064745ea2c81",
+  "pack_sha256": "sha256:7a550956c2fb97d9c91caad9deb18b414a65791a2d386ba053c1c6ae4f390b06",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
   "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
   "resolved_revisions": {
     "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
     "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
   },
-  "lineage_manifest_sha256": "sha256:0e01656e8aa8a78cc003e091b1833b2afe11d30ce207e4aabc5bf364297f0a6c",
+  "lineage_manifest_sha256": "sha256:bd1dce8b93880a60fee0c199518852e9ed3319944e76f1a2f3f3723c5e013a92",
   "encoders": [
     {
       "encoder_id": "canonprims-go",
@@ -19,8 +19,8 @@
     {
       "encoder_id": "python-stdlib-jcs",
       "encoder_lineage_id": "python-stdlib-jcs-ref",
-      "lockfile_sha256": "sha256:f453ed86db26a5b512bb98dc1e3805febefd306aac85a49f0321e5a75113c452",
-      "artifact_sha256": "sha256:f453ed86db26a5b512bb98dc1e3805febefd306aac85a49f0321e5a75113c452"
+      "lockfile_sha256": "sha256:8459a38ba619f103133c4bab0f7391179303d4708a78b84d053185b9010fc13b",
+      "artifact_sha256": "sha256:8459a38ba619f103133c4bab0f7391179303d4708a78b84d053185b9010fc13b"
     }
   ],
   "strict_oracles": [
@@ -28,14 +28,14 @@
       "driver_id": "rust-ed25519-dalek",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "dalek-rust",
-      "binary_sha256": "sha256:1baffa7540fb9a0810d40d8c4eead77b00ff6ef5b441f989dc124d11fe505f3a",
+      "binary_sha256": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
       "lockfile_sha256": "sha256:ed4d85212c57d4290afad28d1336a6edd3e0ba5ad221553bd5e8ebc2752b83ea"
     },
     {
       "driver_id": "go-ed25519",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "go-edwards25519",
-      "binary_sha256": "sha256:e151f41cef9a7e679bd9898284a80aa3b9613d067229f19cd09cc340e177c84e",
+      "binary_sha256": "sha256:891349283a92ac29be5a887eccebcf105d560fa9f8e4cb3b0ca778623f26a6c3",
       "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
     }
   ],
@@ -56,10 +56,14 @@
       "neg-key-small-order-a-with-prime-order-r",
       "wycheproof-tc-152"
     ],
-    "dalek_default_zip215_accepted_cases": [
+    "small_order_r_equation_valid_cases": [
+      "neg-sig-small-order-r-equation-valid"
+    ],
+    "dalek_default_accepted_cases": [
       "neg-key-noncanonical-neg-zero",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
+      "neg-sig-small-order-r-equation-valid",
       "wycheproof-tc-152",
       "wycheproof-tc-153",
       "wycheproof-tc-154",
@@ -76,6 +80,7 @@
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
       "neg-sig-mixed-order-r-zip215-accept",
+      "neg-sig-small-order-r-equation-valid",
       "wycheproof-tc-151",
       "wycheproof-tc-152",
       "wycheproof-tc-153",
@@ -99,7 +104,7 @@
       "zip215-extra-011"
     ]
   },
-  "case_count": 254,
-  "l2_transcript_count": 9,
+  "case_count": 258,
+  "l2_transcript_count": 12,
   "verified": true
 }

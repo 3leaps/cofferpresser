@@ -129,10 +129,22 @@ type AttestedDriverRecord struct {
 }
 
 type LaxWitnessSummary struct {
-	StdlibSmallOrderAcceptedCases   []string `json:"stdlib_small_order_accepted_cases"`
-	NonSmallOrderRSmallOrderACases  []string `json:"non_small_order_r_small_order_a_cases"`
-	DalekDefaultZIP215AcceptedCases []string `json:"dalek_default_zip215_accepted_cases"`
-	GoZIP215AcceptedCases           []string `json:"go_zip215_accepted_cases"`
+	StdlibSmallOrderAcceptedCases  []string `json:"stdlib_small_order_accepted_cases"`
+	NonSmallOrderRSmallOrderACases []string `json:"non_small_order_r_small_order_a_cases"`
+	SmallOrderREquationValidCases  []string `json:"small_order_r_equation_valid_cases"`
+	DalekDefaultAcceptedCases      []string `json:"dalek_default_accepted_cases"`
+	GoZIP215AcceptedCases          []string `json:"go_zip215_accepted_cases"`
+}
+
+type ExpectedRoster struct {
+	Schema   string                `json:"schema"`
+	Subjects []ExpectedRosterEntry `json:"subjects"`
+}
+
+type ExpectedRosterEntry struct {
+	SubjectID     string `json:"subject_id"`
+	SubjectRole   string `json:"subject_role"`
+	RequestedMode string `json:"requested_mode"`
 }
 
 type HostFacts struct {
@@ -154,6 +166,7 @@ type ContainmentBudgets struct {
 
 type SubjectRunRecord struct {
 	SubjectKey         string         `json:"subject_id"`
+	SubjectRole        string         `json:"subject_role"`
 	DriverID           string         `json:"driver_id"`
 	DriverVersion      string         `json:"driver_version"`
 	RequestedMode      string         `json:"requested_mode"`

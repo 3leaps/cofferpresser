@@ -24,7 +24,7 @@
       "kind": "python-script",
       "artifact_path": "scripts/jcs_encoder_py.py",
       "lockfile_or_pin_path": "scripts/jcs_encoder_py.py",
-      "lockfile_sha256": "sha256:f453ed86db26a5b512bb98dc1e3805febefd306aac85a49f0321e5a75113c452",
+      "lockfile_sha256": "sha256:8459a38ba619f103133c4bab0f7391179303d4708a78b84d053185b9010fc13b",
       "dependency_pin": "python3-stdlib-only",
       "authoring_eligible": true
     }

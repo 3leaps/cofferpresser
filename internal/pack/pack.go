@@ -51,6 +51,18 @@ func SHA256Prefixed(b []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
+func MapsEqual(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if bv, ok := b[k]; !ok || bv != v {
+			return false
+		}
+	}
+	return true
+}
+
 func ComputePublicKeyDigest(keyRepID string, pubkey []byte) string {
 	h := sha256.New()
 	h.Write([]byte("3leaps-public-key-digest-v0\x00"))
@@ -449,6 +461,22 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "key-malformed",
 	})
+	add(model.PackVector{
+		CaseID:              "neg-key-len-31b-malformed-transcript",
+		CaseClass:           "NEG-KEY-LENGTH",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "seeded-structural",
+		SourceCaseRef:       "key-31-bytes-precedes-l1-transcript-decode",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        test1PK[:62],
+		TranscriptHex:       "zz",
+		SignatureHex:        test1Sig,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+		Notes:               "Verifies Precedence Step 3 (key-malformed) fires before Step 6 L1 transcript hex decoding.",
+	})
 
 	// 4. NEG-SIG-LENGTH (63B and 65B)
 	add(model.PackVector{
@@ -567,24 +595,29 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 	})
 
 	// 7. NEG-SIG-SMALL-ORDER-R:
-	// (a) Valid canonical non-small-order A (test1PK) with small-order R = I (0100...00) -> Step 3 passes, Step 6 rejects (proof-invalid).
-	// (b) Dual-oracle mixed-order R = [r]B + T_2 over canonical non-small-order A -> accepted by dalek::verify and zip215 ([8][S]B == [8]R + [8][k]A),
-	//     rejected at Step 6 with proof-invalid by both strict oracles ([S]B != R + [k]A)!
+	// (a) Valid canonical non-small-order A ([s]B) with small-order R = I and S = SHA-512(I||A||M)*s mod L,
+	//     satisfying [S]B == R + [k]A! Accepted by go-stdlib, dalek-default, and zip215; rejected ONLY by explicit [8]R != I check (proof-invalid).
+	// (b) Dual-oracle mixed-order R = [r]B + T_2 over canonical non-small-order A -> accepted by zip215 ([8][S]B == [8]R + [8][k]A),
+	//     rejected at Step 6 with proof-invalid by both strict oracles ([S]B != R + [k]A).
+	smallRPK, smallRSig, srerr := dualScratchSignMode(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, "--scratch-sign-small-r", opts.Seed, "small-r-equation-valid-01", []byte("Zcash"))
+	if srerr != nil {
+		return model.PackManifest{}, srerr
+	}
 	add(model.PackVector{
-		CaseID:              "neg-sig-small-order-r-identity",
+		CaseID:              "neg-sig-small-order-r-equation-valid",
 		CaseClass:           "NEG-SIG-SMALL-ORDER-R",
 		CaseLayer:           "L1",
 		Operation:           "verify-detached",
-		SourceID:            "seeded-algebraic",
-		SourceCaseRef:       "valid-A-small-order-R-identity",
+		SourceID:            "dual-oracle-small-r",
+		SourceCaseRef:       "valid-A-identity-R-equation-valid",
 		ProofSuiteID:        SuiteEd25519Strict,
 		KeyRepresentationID: KeyRepEd25519Raw,
-		PublicKeyHex:        test1PK,
+		PublicKeyHex:        smallRPK,
 		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
-		SignatureHex:        ed25519IdentityHex + scalarOneHex,
+		SignatureHex:        smallRSig,
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "proof-invalid",
-		Notes:               "Valid non-small-order A with small-order R=I ([8]R == I).",
+		Notes:               "Prime-order A=[s]B with R=I and S=k*s mod L ([S]B == R + [k]A); accepted by go-stdlib/dalek-default/zip215, rejected only by explicit small-order R guard.",
 	})
 	mixedPK, mixedSig, merr := dualScratchSignMode(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, "--scratch-sign-mixed-r", opts.Seed, "mixed-r-zip215-01", []byte("Zcash"))
 	if merr != nil {
@@ -764,11 +797,11 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 			payloadJSON: `{"fixture_only":true,"fresh_value":"challenge-0001","audience":"urn:3leaps:example:verifier"}`,
 		},
 		{
-			// Exercises UTF-16 code-unit sorting (\ud83d\ude00 surrogate pair 0xD83D sorts BEFORE \ufb00 0xFB00 in UTF-16, opposite to UTF-8!) + ES6 floats.
+			// Exercises UTF-16 code-unit sorting (\ud83d\ude00 surrogate pair 0xD83D sorts BEFORE \ufb00 0xFB00 in UTF-16, opposite to UTF-8!) + ES6 floats & leading-zero fractions.
 			caseID:      "pos-l2-jcs-utf16-and-float-edges",
 			domain:      DomainRequest,
 			seedLabel:   "l2-jcs-utf16-01",
-			payloadJSON: `{"fixture_only":true,"\ufb00":"bmp-high","\ud83d\ude00":"astral-surrogate","\u00e9":"latin","nums":[0.0,0.000001,0.0000001,100000000000000000000.0,333333333.3333333]}`,
+			payloadJSON: `{"fixture_only":true,"\ufb00":"bmp-high","\ud83d\ude00":"astral-surrogate","\u00e9":"latin","nums":[0.0,0.1,-0.1,0.125,-0.00125,0.000001,0.0000009,0.0000001,100000000000000000000.0,333333333.3333333]}`,
 		},
 	}
 
@@ -859,6 +892,46 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		FixtureScope:        pp.PayloadFixtureScope,
 	})
 
+	// Signed L2 envelope omitting public_key_digest while sideband PublicKeyDigest is valid.
+	{
+		omitPKHex, _, serr := dualScratchSign(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, opts.Seed, "l2-omit-digest-01", []byte{})
+		if serr != nil {
+			return model.PackManifest{}, serr
+		}
+		omitPKBytes, _ := hex.DecodeString(omitPKHex)
+		omitDigest := ComputePublicKeyDigest(KeyRepEd25519Raw, omitPKBytes)
+		rawOmit := fmt.Sprintf(
+			`{"payload":{"fixture_only":true,"case":"omit-digest"},"proof_suite_id":%q,"key_representation_id":%q,"domain":%q}`,
+			SuiteEd25519Strict, KeyRepEd25519Raw, DomainEvaluator,
+		)
+		jcsOmit, jerr := DualEncodeJCS([]byte(rawOmit), opts.PyEncoderPath)
+		if jerr != nil {
+			return model.PackManifest{}, jerr
+		}
+		_, omitSig, serr := dualScratchSign(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, opts.Seed, "l2-omit-digest-01", jcsOmit)
+		if serr != nil {
+			return model.PackManifest{}, serr
+		}
+		add(model.PackVector{
+			CaseID:              "neg-l2-signed-envelope-omits-pubkey-digest",
+			CaseClass:           "NEG-PUBKEY-DIGEST-MISMATCH",
+			CaseLayer:           "L2",
+			Operation:           "verify-detached",
+			SourceID:            "dual-oracle-l2-jcs",
+			SourceCaseRef:       "signed-envelope-missing-public-key-digest",
+			ProofSuiteID:        SuiteEd25519Strict,
+			KeyRepresentationID: KeyRepEd25519Raw,
+			ExpectedDomain:      DomainEvaluator,
+			PublicKeyHex:        omitPKHex,
+			PublicKeyDigest:     omitDigest,
+			TranscriptHex:       hex.EncodeToString(jcsOmit),
+			SignatureHex:        omitSig,
+			ExpectedDisposition: "rejected",
+			ExpectedRefusalCode: "public-key-digest-mismatch",
+			FixtureScope:        pp.PayloadFixtureScope,
+		})
+	}
+
 	// 14. NEG-DOMAIN-REPLAY: unmodified session envelope + signature evaluated against request-proof expected_domain
 	sessL2 := signedL2[1] // DomainSession
 	add(model.PackVector{
@@ -917,6 +990,78 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "unsupported-key-representation",
 		FixtureScope:        pp.PayloadFixtureScope,
 	})
+
+	// Signed L2 envelopes carrying mismatched proof_suite_id / key_representation_id while sideband request fields are valid.
+	{
+		pinPKHex, _, serr := dualScratchSign(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, opts.Seed, "l2-signed-pin-mismatch-01", []byte{})
+		if serr != nil {
+			return model.PackManifest{}, serr
+		}
+		pinPKBytes, _ := hex.DecodeString(pinPKHex)
+		pinDigest := ComputePublicKeyDigest(KeyRepEd25519Raw, pinPKBytes)
+
+		rawBadSuite := fmt.Sprintf(
+			`{"payload":{"fixture_only":true,"case":"signed-suite-mismatch"},"proof_suite_id":%q,"public_key_digest":%q,"key_representation_id":%q,"domain":%q}`,
+			"urn:3leaps:crucible:identity-evidence:proof-suite:es256:v0", pinDigest, KeyRepEd25519Raw, DomainEvaluator,
+		)
+		jcsBadSuite, jerr := DualEncodeJCS([]byte(rawBadSuite), opts.PyEncoderPath)
+		if jerr != nil {
+			return model.PackManifest{}, jerr
+		}
+		_, badSuiteSig, serr := dualScratchSign(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, opts.Seed, "l2-signed-pin-mismatch-01", jcsBadSuite)
+		if serr != nil {
+			return model.PackManifest{}, serr
+		}
+		add(model.PackVector{
+			CaseID:              "neg-l2-signed-envelope-mismatched-suite",
+			CaseClass:           "NEG-UNSUPPORTED-PIN",
+			CaseLayer:           "L2",
+			Operation:           "verify-detached",
+			SourceID:            "dual-oracle-l2-jcs",
+			SourceCaseRef:       "signed-envelope-proof-suite-mismatch",
+			ProofSuiteID:        SuiteEd25519Strict,
+			KeyRepresentationID: KeyRepEd25519Raw,
+			ExpectedDomain:      DomainEvaluator,
+			PublicKeyHex:        pinPKHex,
+			PublicKeyDigest:     pinDigest,
+			TranscriptHex:       hex.EncodeToString(jcsBadSuite),
+			SignatureHex:        badSuiteSig,
+			ExpectedDisposition: "rejected",
+			ExpectedRefusalCode: "unsupported-crypto-suite",
+			FixtureScope:        pp.PayloadFixtureScope,
+		})
+
+		rawBadKeyRep := fmt.Sprintf(
+			`{"payload":{"fixture_only":true,"case":"signed-keyrep-mismatch"},"proof_suite_id":%q,"public_key_digest":%q,"key_representation_id":%q,"domain":%q}`,
+			SuiteEd25519Strict, pinDigest, "urn:3leaps:crucible:identity-evidence:key-rep:p256-sec1-compressed:v0", DomainEvaluator,
+		)
+		jcsBadKeyRep, jerr := DualEncodeJCS([]byte(rawBadKeyRep), opts.PyEncoderPath)
+		if jerr != nil {
+			return model.PackManifest{}, jerr
+		}
+		_, badKeyRepSig, serr := dualScratchSign(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, opts.Seed, "l2-signed-pin-mismatch-01", jcsBadKeyRep)
+		if serr != nil {
+			return model.PackManifest{}, serr
+		}
+		add(model.PackVector{
+			CaseID:              "neg-l2-signed-envelope-mismatched-keyrep",
+			CaseClass:           "NEG-UNSUPPORTED-PIN",
+			CaseLayer:           "L2",
+			Operation:           "verify-detached",
+			SourceID:            "dual-oracle-l2-jcs",
+			SourceCaseRef:       "signed-envelope-key-representation-mismatch",
+			ProofSuiteID:        SuiteEd25519Strict,
+			KeyRepresentationID: KeyRepEd25519Raw,
+			ExpectedDomain:      DomainEvaluator,
+			PublicKeyHex:        pinPKHex,
+			PublicKeyDigest:     pinDigest,
+			TranscriptHex:       hex.EncodeToString(jcsBadKeyRep),
+			SignatureHex:        badKeyRepSig,
+			ExpectedDisposition: "rejected",
+			ExpectedRefusalCode: "unsupported-key-representation",
+			FixtureScope:        pp.PayloadFixtureScope,
+		})
+	}
 
 	// Also include 12 upstream ZIP-215 torsion/non-canonical A vectors in full-qualification tier
 	if opts.Tier == "full-qualification" {
@@ -1058,6 +1203,9 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 		}
 		vectors = append(vectors, v)
 	}
+	if serr := sc.Err(); serr != nil {
+		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: scanner error reading vectors: %w", serr)
+	}
 	if len(vectors) != m.CaseCount {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: case_count %d != %d lines", m.CaseCount, len(vectors))
 	}
@@ -1066,7 +1214,7 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 
 // AuthorReceipt validates lineage independence from audited lineage-manifest + build-ledger (CTRL-06),
 // verifies dual-encoder JCS parity on all L2 vectors, verifies both strict oracles agree 100% on every vector,
-// and verifies the dual lax-verifier witness invariant (stdlib small-order accept + non-small-R small-order-A + dalek/zip215 accept).
+// and verifies the dual lax-verifier witness invariant (stdlib small-order accept + non-small-R small-order-A + equation-valid small-R + dalek/zip215 accept).
 func AuthorReceipt(
 	repoRoot string,
 	packDir string,
@@ -1086,6 +1234,9 @@ func AuthorReceipt(
 	pp, ppSHA, resolvedRevs, err := LoadAndVerifyPurposeProfile(repoRoot, purposePath, m.PurposeProfileSHA256)
 	if err != nil {
 		return model.AuthoringReceipt{}, err
+	}
+	if m.PurposeProfileID != pp.PurposeProfileID || !MapsEqual(m.ResolvedRevisions, resolvedRevs) {
+		return model.AuthoringReceipt{}, fmt.Errorf("purpose-profile-mismatch: pack revisions/profile do not match caller purpose profile")
 	}
 
 	lmBytes, err := os.ReadFile(lineagePath)
@@ -1235,12 +1386,12 @@ func AuthorReceipt(
 	absA, _ := filepath.Abs(driverAPath)
 	absB, _ := filepath.Abs(driverBPath)
 
-	recA, obsA, err := driver.RunSession("oracle-a:strict", absA, nil, "author-strict-a", "ed25519-rfc8032-strict", vectors, budgets)
-	if err != nil || !recA.ContainmentPassed {
+	recA, obsA, err := driver.RunSession("oracle-a:strict", "qualification", absA, nil, "author-strict-a", "ed25519-rfc8032-strict", vectors, budgets)
+	if err != nil || !recA.ContainmentPassed || len(obsA) != len(vectors) {
 		return model.AuthoringReceipt{}, fmt.Errorf("oracle A strict session failed: %v (%s)", err, recA.ProtocolFaultMsg)
 	}
-	recB, obsB, err := driver.RunSession("oracle-b:strict", absB, nil, "author-strict-b", "ed25519-rfc8032-strict", vectors, budgets)
-	if err != nil || !recB.ContainmentPassed {
+	recB, obsB, err := driver.RunSession("oracle-b:strict", "qualification", absB, nil, "author-strict-b", "ed25519-rfc8032-strict", vectors, budgets)
+	if err != nil || !recB.ContainmentPassed || len(obsB) != len(vectors) {
 		return model.AuthoringReceipt{}, fmt.Errorf("oracle B strict session failed: %v (%s)", err, recB.ProtocolFaultMsg)
 	}
 	for i, v := range vectors {
@@ -1252,25 +1403,25 @@ func AuthorReceipt(
 		}
 	}
 
-	// Verify Invariant 3: Dual lax-verifier witnesses (go-stdlib small-order accept + non-small-R small-order-A + dalek-default/zip215 accept).
+	// Verify Invariant 3: Dual lax-verifier witnesses (go-stdlib small-order accept + non-small-R small-order-A + equation-valid small-R + dalek-default + go-zip215).
 	goPath, rustPath := absA, absB
 	if attDrvA.DriverID == "rust-ed25519-dalek" {
 		rustPath, goPath = absA, absB
 	}
-	_, obsStdlib, err := driver.RunSession("witness:go-stdlib", goPath, nil, "witness-stdlib", "ed25519-go-stdlib", vectors, budgets)
-	if err != nil {
-		return model.AuthoringReceipt{}, err
+	recStdlib, obsStdlib, err := driver.RunSession("witness:go-stdlib", "migration-baseline", goPath, nil, "witness-stdlib", "ed25519-go-stdlib", vectors, budgets)
+	if err != nil || !recStdlib.ContainmentPassed || len(obsStdlib) != len(vectors) {
+		return model.AuthoringReceipt{}, fmt.Errorf("witness go-stdlib session failed: %v (%s)", err, recStdlib.ProtocolFaultMsg)
 	}
-	_, obsDalekDef, err := driver.RunSession("witness:dalek-default", rustPath, nil, "witness-dalek-def", "ed25519-dalek-default", vectors, budgets)
-	if err != nil {
-		return model.AuthoringReceipt{}, err
+	recDalekDef, obsDalekDef, err := driver.RunSession("witness:dalek-default", "migration-baseline", rustPath, nil, "witness-dalek-def", "ed25519-dalek-default", vectors, budgets)
+	if err != nil || !recDalekDef.ContainmentPassed || len(obsDalekDef) != len(vectors) {
+		return model.AuthoringReceipt{}, fmt.Errorf("witness dalek-default session failed: %v (%s)", err, recDalekDef.ProtocolFaultMsg)
 	}
-	_, obsZip, err := driver.RunSession("witness:go-zip215", goPath, nil, "witness-zip215", "ed25519-zip215", vectors, budgets)
-	if err != nil {
-		return model.AuthoringReceipt{}, err
+	recZip, obsZip, err := driver.RunSession("witness:go-zip215", "migration-baseline", goPath, nil, "witness-zip215", "ed25519-zip215", vectors, budgets)
+	if err != nil || !recZip.ContainmentPassed || len(obsZip) != len(vectors) {
+		return model.AuthoringReceipt{}, fmt.Errorf("witness go-zip215 session failed: %v (%s)", err, recZip.ProtocolFaultMsg)
 	}
 
-	var stdlibSmallOrder, nonSmallRSmallA, dalekZipAccepted, goZipAccepted []string
+	var stdlibSmallOrder, nonSmallRSmallA, smallREqValid, dalekDefAccepted, goZipAccepted []string
 	for i, v := range vectors {
 		if v.ExpectedDisposition == "rejected" {
 			if v.CaseClass == "NEG-KEY-SMALL-ORDER" && obsStdlib[i].Disposition == "accepted" {
@@ -1279,8 +1430,12 @@ func AuthorReceipt(
 			if v.CaseClass == "NEG-KEY-SMALL-ORDER" && len(v.SignatureHex) == 128 && strings.HasPrefix(v.SignatureHex, ed25519BasepointHex) {
 				nonSmallRSmallA = append(nonSmallRSmallA, v.CaseID)
 			}
+			if v.CaseClass == "NEG-SIG-SMALL-ORDER-R" && v.SourceID == "dual-oracle-small-r" &&
+				obsStdlib[i].Disposition == "accepted" && obsDalekDef[i].Disposition == "accepted" && obsZip[i].Disposition == "accepted" {
+				smallREqValid = append(smallREqValid, v.CaseID)
+			}
 			if obsDalekDef[i].Disposition == "accepted" {
-				dalekZipAccepted = append(dalekZipAccepted, v.CaseID)
+				dalekDefAccepted = append(dalekDefAccepted, v.CaseID)
 			}
 			if obsZip[i].Disposition == "accepted" {
 				goZipAccepted = append(goZipAccepted, v.CaseID)
@@ -1289,13 +1444,14 @@ func AuthorReceipt(
 	}
 	sort.Strings(stdlibSmallOrder)
 	sort.Strings(nonSmallRSmallA)
-	sort.Strings(dalekZipAccepted)
+	sort.Strings(smallREqValid)
+	sort.Strings(dalekDefAccepted)
 	sort.Strings(goZipAccepted)
 
-	if len(stdlibSmallOrder) == 0 || len(nonSmallRSmallA) == 0 || len(dalekZipAccepted) == 0 || len(goZipAccepted) == 0 {
+	if len(stdlibSmallOrder) == 0 || len(nonSmallRSmallA) == 0 || len(smallREqValid) == 0 || len(dalekDefAccepted) == 0 || len(goZipAccepted) == 0 {
 		return model.AuthoringReceipt{}, fmt.Errorf(
-			"invariant-3-witness-missing: stdlib=%d nonSmallRSmallA=%d dalekDefault=%d goZip215=%d",
-			len(stdlibSmallOrder), len(nonSmallRSmallA), len(dalekZipAccepted), len(goZipAccepted),
+			"invariant-3-witness-missing: stdlib=%d nonSmallRSmallA=%d smallREqValid=%d dalekDefault=%d goZip215=%d",
+			len(stdlibSmallOrder), len(nonSmallRSmallA), len(smallREqValid), len(dalekDefAccepted), len(goZipAccepted),
 		)
 	}
 
@@ -1310,10 +1466,11 @@ func AuthorReceipt(
 		Encoders:              []model.AttestedEncoderRecord{attEncA, attEncB},
 		StrictOracles:         []model.AttestedDriverRecord{attDrvA, attDrvB},
 		LaxWitnesses: model.LaxWitnessSummary{
-			StdlibSmallOrderAcceptedCases:   stdlibSmallOrder,
-			NonSmallOrderRSmallOrderACases:  nonSmallRSmallA,
-			DalekDefaultZIP215AcceptedCases: dalekZipAccepted,
-			GoZIP215AcceptedCases:           goZipAccepted,
+			StdlibSmallOrderAcceptedCases:  stdlibSmallOrder,
+			NonSmallOrderRSmallOrderACases: nonSmallRSmallA,
+			SmallOrderREquationValidCases:  smallREqValid,
+			DalekDefaultAcceptedCases:      dalekDefAccepted,
+			GoZIP215AcceptedCases:          goZipAccepted,
 		},
 		CaseCount:         len(vectors),
 		L2TranscriptCount: l2Count,

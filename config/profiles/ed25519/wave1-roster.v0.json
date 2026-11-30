@@ -1,0 +1,30 @@
+{
+  "schema": "cofferpresser/expected-roster/v0",
+  "subjects": [
+    {
+      "subject_id": "rust-dalek-strict",
+      "subject_role": "qualification",
+      "requested_mode": "ed25519-rfc8032-strict"
+    },
+    {
+      "subject_id": "go-ed25519-strict",
+      "subject_role": "qualification",
+      "requested_mode": "ed25519-rfc8032-strict"
+    },
+    {
+      "subject_id": "go-stdlib",
+      "subject_role": "migration-baseline",
+      "requested_mode": "ed25519-go-stdlib"
+    },
+    {
+      "subject_id": "rust-dalek-default",
+      "subject_role": "migration-baseline",
+      "requested_mode": "ed25519-dalek-default"
+    },
+    {
+      "subject_id": "go-zip215",
+      "subject_role": "migration-baseline",
+      "requested_mode": "ed25519-zip215"
+    }
+  ]
+}

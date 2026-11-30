@@ -83,9 +83,41 @@ type caseResponse struct {
 	DriverElapsedNs int64  `json:"driver_elapsed_ns"`
 }
 
-type envelopeProbe struct {
-	Domain          string `json:"domain"`
-	PublicKeyDigest string `json:"public_key_digest"`
+type strictL2Envelope struct {
+	Domain              string
+	ProofSuiteID        string
+	KeyRepresentationID string
+	PublicKeyDigest     string
+}
+
+// parseStrictL2Envelope requires msgBytes to be a JSON object carrying strict string values
+// (not null/missing/non-string) for domain, proof_suite_id, key_representation_id, and public_key_digest.
+func parseStrictL2Envelope(msgBytes []byte) (strictL2Envelope, bool) {
+	var raw map[string]any
+	if err := json.Unmarshal(msgBytes, &raw); err != nil || raw == nil {
+		return strictL2Envelope{}, false
+	}
+	getStr := func(k string) (string, bool) {
+		v, exists := raw[k]
+		if !exists || v == nil {
+			return "", false
+		}
+		s, ok := v.(string)
+		return s, ok
+	}
+	dom, okDom := getStr("domain")
+	if !okDom || dom == "" {
+		return strictL2Envelope{}, false
+	}
+	suite, _ := getStr("proof_suite_id")
+	keyRep, _ := getStr("key_representation_id")
+	pkDig, _ := getStr("public_key_digest")
+	return strictL2Envelope{
+		Domain:              dom,
+		ProofSuiteID:        suite,
+		KeyRepresentationID: keyRep,
+		PublicKeyDigest:     pkDig,
+	}, true
 }
 
 func computePublicKeyDigest(keyRepID string, pubkey []byte) string {
@@ -111,7 +143,6 @@ func isCanonicalNonSmallOrderPoint(b []byte) (bool, string) {
 	if len(b) != 32 {
 		return false, "public key length != 32"
 	}
-	// Explicit -0 guard in addition to SetBytes canonical check.
 	isNegZero := b[31] == 0x80
 	for i := 0; i < 31 && isNegZero; i++ {
 		if b[i] != 0 {
@@ -151,7 +182,7 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 		return finish("unsupported", "unsupported-operation", "operation not supported")
 	}
 
-	// Precedence Step 1: Suite and key-representation pins.
+	// Precedence Step 1: Request suite and key-representation pins.
 	if req.Operation == "verify-detached" && req.ProofSuiteID != acceptedSuite {
 		return finish("rejected", "unsupported-crypto-suite", "unaccepted proof_suite_id")
 	}
@@ -159,23 +190,33 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 		return finish("rejected", "unsupported-key-representation", "unaccepted key_representation_id")
 	}
 
-	msgBytes, err := hex.DecodeString(req.TranscriptHex)
-	if err != nil {
-		return finish("rejected", "proof-malformed", "invalid transcript hex")
-	}
-
-	// Precedence Step 2: Signed transcript.domain == expected_domain on Layer-2 cases.
-	var env envelopeProbe
+	// Precedence Step 2 (Layer-2): Decode signed envelope, verify domain == expected_domain,
+	// and bind signed proof_suite_id and key_representation_id to request context.
+	var l2Env strictL2Envelope
+	var msgBytes []byte
 	if req.CaseLayer == "L2" {
-		if err := json.Unmarshal(msgBytes, &env); err != nil {
-			return finish("rejected", "domain-mismatch", "invalid L2 envelope JSON")
+		var err error
+		msgBytes, err = hex.DecodeString(req.TranscriptHex)
+		if err != nil {
+			return finish("rejected", "domain-mismatch", "invalid L2 transcript hex")
 		}
-		if env.Domain != req.ExpectedDomain {
+		var ok bool
+		l2Env, ok = parseStrictL2Envelope(msgBytes)
+		if !ok {
+			return finish("rejected", "domain-mismatch", "invalid L2 envelope JSON or missing domain")
+		}
+		if l2Env.Domain != req.ExpectedDomain {
 			return finish("rejected", "domain-mismatch", "transcript.domain != expected_domain")
 		}
+		if req.Operation == "verify-detached" && l2Env.ProofSuiteID != req.ProofSuiteID {
+			return finish("rejected", "unsupported-crypto-suite", "signed transcript.proof_suite_id != request proof_suite_id")
+		}
+		if l2Env.KeyRepresentationID != req.KeyRepresentationID {
+			return finish("rejected", "unsupported-key-representation", "signed transcript.key_representation_id != request key_representation_id")
+		}
 	}
 
-	// Precedence Step 3: Public key representation check.
+	// Precedence Step 3: Public key representation check (evaluated BEFORE signature or L1 message hex).
 	pkBytes, err := hex.DecodeString(req.PublicKeyHex)
 	if err != nil || len(pkBytes) != 32 {
 		return finish("rejected", "key-malformed", "public key length != 32")
@@ -187,23 +228,22 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 			return finish("rejected", "key-malformed", reason)
 		}
 	case modeStdlib:
-		// Go stdlib rejects off-curve / non-canonical A via SetBytes, but allows small-order A.
 		if _, err := edwards25519.NewIdentityPoint().SetBytes(pkBytes); err != nil {
 			return finish("rejected", "key-malformed", "go stdlib SetBytes rejected A")
 		}
 	case modeZIP215:
-		// ZIP-215 allows non-canonical y >= p and -0 if y mod p is on-curve; ed25519consensus checks on-curve during Verify.
 	}
 
 	if req.Operation == "decode-public-key" {
 		return finish("accepted", "", "")
 	}
 
-	// Precedence Step 4: public_key_digest check on Layer-2 cases.
+	// Precedence Step 4 (Layer-2): Require non-empty signed public_key_digest AND sideband public_key_digest
+	// to both equal the computed domain-separated digest (no empty-string exemption).
 	if req.CaseLayer == "L2" {
 		expectedDigest := computePublicKeyDigest(req.KeyRepresentationID, pkBytes)
-		if req.PublicKeyDigest != expectedDigest || (env.PublicKeyDigest != "" && env.PublicKeyDigest != expectedDigest) {
-			return finish("rejected", "public-key-digest-mismatch", "public_key_digest mismatch")
+		if req.PublicKeyDigest != expectedDigest || l2Env.PublicKeyDigest != expectedDigest {
+			return finish("rejected", "public-key-digest-mismatch", "public_key_digest mismatch or missing in signed envelope")
 		}
 	}
 
@@ -213,12 +253,19 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 		return finish("rejected", "proof-malformed", "signature length != 64")
 	}
 
+	// Precedence Step 6: Decode L1 message bytes and evaluate R, S, and verification equation.
+	if req.CaseLayer != "L2" {
+		msgBytes, err = hex.DecodeString(req.TranscriptHex)
+		if err != nil {
+			return finish("rejected", "proof-invalid", "invalid L1 transcript hex")
+		}
+	}
+
 	iters := req.Iterations
 	if iters < 1 {
 		iters = 1
 	}
 
-	// Precedence Step 6: Signature point R, scalar S, and verification equation.
 	verifyStart := time.Now()
 	var verified bool
 	var failDetail string
@@ -264,8 +311,7 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 }
 
 func main() {
-	// Optional scratch-only deterministic sign helper for L2 / mixed-R authoring (reads hex seed on stdin, never files in git).
-	if len(os.Args) == 2 && (os.Args[1] == "--scratch-sign" || os.Args[1] == "--scratch-sign-mixed-r") {
+	if len(os.Args) == 2 && (os.Args[1] == "--scratch-sign" || os.Args[1] == "--scratch-sign-mixed-r" || os.Args[1] == "--scratch-sign-small-r") {
 		var in struct {
 			SeedHex    string `json:"seed_hex"`
 			MessageHex string `json:"message_hex"`
@@ -284,9 +330,27 @@ func main() {
 			fmt.Fprintln(os.Stderr, "invalid message hex")
 			os.Exit(2)
 		}
+		if os.Args[1] == "--scratch-sign-small-r" {
+			// Construct honest prime-order A = [s]B, small-order R = I (r = 0), S = SHA-512(I||A||M)*s mod L.
+			// Equation [S]B == R + [k]A holds (accepted by go-stdlib, dalek-default, and go-zip215!),
+			// so ONLY the explicit [8]R != I guard in strict mode rejects this vector.
+			sScalar, err := edwards25519.NewScalar().SetUniformBytes(append(append([]byte{}, seed...), seed...))
+			if err != nil {
+				os.Exit(2)
+			}
+			A := new(edwards25519.Point).ScalarBaseMult(sScalar)
+			R := edwards25519.NewIdentityPoint()
+			kHash := sha512Sum(R.Bytes(), A.Bytes(), msg)
+			kScalar, _ := edwards25519.NewScalar().SetUniformBytes(kHash[:])
+			S := new(edwards25519.Scalar).Multiply(kScalar, sScalar)
+			sig := append(append([]byte{}, R.Bytes()...), S.Bytes()...)
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{
+				"public_key_hex": hex.EncodeToString(A.Bytes()),
+				"signature_hex":  hex.EncodeToString(sig),
+			})
+			return
+		}
 		if os.Args[1] == "--scratch-sign-mixed-r" {
-			// Construct A = [s]B (canonical non-small-order), R = [r]B + T_2 (order-2 torsion), S = (r + SHA-512(R||A||M)*s) mod L.
-			// Accepted by ZIP-215 ([8][S]B == [8]R + [8][k]A), rejected as proof-invalid by strict/cofactorless ([S]B != R + [k]A).
 			sScalar, err := edwards25519.NewScalar().SetUniformBytes(append(append([]byte{}, seed...), seed...))
 			if err != nil {
 				os.Exit(2)

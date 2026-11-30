@@ -75,11 +75,16 @@ def _format_jcs_number(val) -> str:
 
     if "." in mant:
         int_part, frac_part = mant.split(".", 1)
-        digits = (int_part + frac_part).lstrip("0")
-        n = exp + len(int_part)
+        raw_digits = int_part + frac_part
+        stripped = raw_digits.lstrip("0")
+        leading_zeros = len(raw_digits) - len(stripped)
+        n = exp + len(int_part) - leading_zeros
+        digits = stripped
     else:
-        digits = mant.lstrip("0")
-        n = exp + len(mant)
+        stripped = mant.lstrip("0")
+        leading_zeros = len(mant) - len(stripped)
+        n = exp + len(mant) - leading_zeros
+        digits = stripped
 
     digits = digits.rstrip("0") or "0"
     k = len(digits)

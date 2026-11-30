@@ -76,7 +76,7 @@ assert_exit_and_grep "CTRL-02a-refusal-code-mismatch" 4 "refusal-code-mismatch" 
 assert_exit_and_grep "CTRL-02b-unexpected-unsupported" 4 "unexpected-unsupported-on-applicable-case" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl02-unsup" --require-pass
 
-# CTRL-02c: Dual lax-verifier witnesses — BOTH go-stdlib AND rust-dalek-default fail strict qualification (exit 4), while summarize exits 0 preserving all 4 R5 axes
+# CTRL-02c: Lax-verifier witnesses — go-stdlib, rust-dalek-default, AND go-zip215 all fail strict qualification (exit 4), while summarize exits 0 preserving all 4 R5 axes
 "$bin" run --pack "$curated_pack" \
     --subject "lax-stdlib=$go_drv:ed25519-go-stdlib" \
     --out "$work/ctrl02-stdlib" >/dev/null
@@ -86,8 +86,14 @@ assert_exit_and_grep "CTRL-02c-stdlib-small-order-witness" 4 "unexpected-accept-
 "$bin" run --pack "$curated_pack" \
     --subject "lax-dalek=$rust_drv:ed25519-dalek-default" \
     --out "$work/ctrl02-dalek" >/dev/null
-assert_exit_and_grep "CTRL-02d-dalek-zip215-witness" 4 "unexpected-accept-on-negative-case" \
+assert_exit_and_grep "CTRL-02d-dalek-default-witness" 4 "unexpected-accept-on-negative-case" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl02-dalek" --require-pass
+
+"$bin" run --pack "$curated_pack" \
+    --subject "lax-zip215=$go_drv:ed25519-zip215" \
+    --out "$work/ctrl02-zip215" >/dev/null
+assert_exit_and_grep "CTRL-02f-go-zip215-witness" 4 "unexpected-accept-on-negative-case" \
+    "$bin" verify --pack "$curated_pack" --run "$work/ctrl02-zip215" --require-pass
 
 sum_out="$("$bin" summarize --pack "$curated_pack" --run "$work/ctrl02-dalek" --format json)"
 python3 - "$sum_out" <<'PY'
@@ -116,12 +122,31 @@ PY
 assert_exit_and_grep "CTRL-03b-purpose-profile-mismatch" 3 "purpose-profile-mismatch" \
     "$bin" verify --pack "$full_pack" --purpose-profile "$work/bad-purpose.json" --run "$valid_run"
 
+# CTRL-03c: Forged resolved_revisions map inside run-manifest.json -> exit 3 purpose-profile-mismatch
+cp -R "$valid_run" "$work/ctrl03-bad-revs"
+python3 - "$work/ctrl03-bad-revs/run-manifest.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["resolved_revisions"]["extra-unpinned-urn"] = "sha256:" + "0"*64
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-03c-resolved-revisions-mismatch" 3 "purpose-profile-mismatch" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl03-bad-revs"
+
 # CTRL-04a: Truncated mid-JSON driver reply -> verify --require-pass exits 5 protocol-eof-truncated
 "$bin" run --pack "$curated_pack" \
     --subject "trunc=$fault_drv:ed25519-rfc8032-strict;-mode;truncate-mid-json" \
     --out "$work/ctrl04-trunc" >/dev/null
 assert_exit_and_grep "CTRL-04a-truncated-frame" 5 "protocol-eof-truncated" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl04-trunc" --require-pass
+
+# CTRL-04d: Unterminated valid JSON frame without trailing LF at EOF -> verify --require-pass exits 5 protocol-eof-truncated
+"$bin" run --pack "$curated_pack" \
+    --subject "nolf=$fault_drv:ed25519-rfc8032-strict;-mode;unterminated-valid-json" \
+    --out "$work/ctrl04-nolf" >/dev/null
+assert_exit_and_grep "CTRL-04d-unterminated-valid-json" 5 "protocol-eof-truncated" \
+    "$bin" verify --pack "$curated_pack" --run "$work/ctrl04-nolf" --require-pass
 
 # CTRL-04b: Oversized (>256 KiB) driver frame -> verify --require-pass exits 5 protocol-frame-oversize
 "$bin" run --pack "$curated_pack" \
@@ -152,6 +177,13 @@ assert_exit_and_grep "CTRL-05a-sigabrt-crash" 5 "subject-crashed-signal" \
 assert_exit_and_grep "CTRL-05b-timeout-hang" 5 "subject-timeout" \
     "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-hang" --require-pass
 
+# CTRL-05c: Child stops draining stdin pipe -> bounded write deadline triggers subject-timeout instead of parent deadlock
+"$bin" run --pack "$curated_pack" --case-timeout-ms 200 --session-timeout-ms 800 \
+    --subject "stall=$fault_drv:ed25519-rfc8032-strict;-mode;stdin-stall" \
+    --out "$work/ctrl05-stall" >/dev/null
+assert_exit_and_grep "CTRL-05c-stdin-stall-timeout" 5 "subject-timeout" \
+    "$bin" verify --pack "$curated_pack" --run "$work/ctrl05-stall" --require-pass
+
 # CTRL-06a: Unattested driver binary not in build-ledger -> exit 3 unattested-oracle-binary
 assert_exit_and_grep "CTRL-06a-unattested-binary" 3 "unattested-oracle-binary" \
     "$bin" author-receipt --pack "$curated_pack" --driver-a "$fault_drv" --driver-b "$go_drv" --out "$work/bad-receipt.json"
@@ -181,4 +213,35 @@ assert doc["verification_level"] == "internal-consistency-against-pinned-pack"
 assert doc["run_origin_authenticated"] is False
 PY
 echo "PASS [CTRL-07b-unanchored-level-stamped]: verification_level=internal-consistency-against-pinned-pack"
-echo "ALL 7 NEGATIVE CONTROL GROUPS (15 SUB-ASSERTIONS) PASSED"
+
+# CTRL-07c: Duplicate subject_id rejected at both run (exit 2) and verify (exit 5)
+assert_exit_and_grep "CTRL-07c-duplicate-subject-run" 2 "duplicate-subject-id" \
+    "$bin" run --pack "$curated_pack" \
+    --subject "dup=$go_drv:ed25519-rfc8032-strict" \
+    --migration-subject "dup=$go_drv:ed25519-go-stdlib" \
+    --out "$work/ctrl07-dup"
+
+# CTRL-07d: Dropped subject / role downgrade caught by caller-pinned --roster (exit 3 subject-roster-mismatch)
+assert_exit_and_grep "CTRL-07d-roster-mismatch-caught" 3 "subject-roster-mismatch" \
+    "$bin" verify --pack "$full_pack" \
+    --roster "$repo_root/config/profiles/ed25519/wave1-roster.v0.json" \
+    --run "$work/ctrl07-replaced" --require-pass
+
+# CTRL-07e: Contradictory run-manifest claiming containment_passed=true with exit_code=1 rejected (exit 5 contradictory-run-manifest)
+cp -R "$valid_run" "$work/ctrl07-contradictory"
+python3 - "$work/ctrl07-contradictory/run-manifest.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["subjects"][0]["containment_passed"] = True
+d["subjects"][0]["exit_code"] = 1
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07e-contradictory-manifest-caught" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl07-contradictory" --require-pass
+
+# CTRL-07f: Missing gitleaks binary causes check-key-hygiene.sh to fail closed (exit 1)
+assert_exit_and_grep "CTRL-07f-missing-gitleaks-fails-closed" 1 "gitleaks is required" \
+    env COFFERPRESSER_GITLEAKS_BIN="$work/nonexistent-gitleaks" bash "$repo_root/scripts/check-key-hygiene.sh"
+
+echo "ALL 7 NEGATIVE CONTROL GROUPS (23 SUB-ASSERTIONS) PASSED"

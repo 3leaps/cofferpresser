@@ -47,16 +47,15 @@ func HashRegularExecutable(path string) (string, error) {
 	return "sha256:" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// VerifyNotInsideGit walks parent directories of dir and refuses if any .git entry exists.
-func VerifyNotInsideGit(dir string) error {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return err
-	}
-	cur := abs
+func checkAncestorsNoGit(start string) error {
+	cur := filepath.Clean(start)
 	for {
-		if _, err := os.Lstat(filepath.Join(cur, ".git")); err == nil {
-			return fmt.Errorf("scratch directory %q lies inside git worktree %q", abs, cur)
+		_, err := os.Lstat(filepath.Join(cur, ".git"))
+		if err == nil {
+			return fmt.Errorf("scratch directory %q lies inside git worktree %q", start, cur)
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("inspect %q for .git: %w", cur, err)
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
@@ -65,6 +64,50 @@ func VerifyNotInsideGit(dir string) error {
 		cur = parent
 	}
 	return nil
+}
+
+// resolvePhysicalPath resolves symlinks on the deepest existing prefix of absPath and appends remaining segments.
+func resolvePhysicalPath(absPath string) (string, error) {
+	cur := filepath.Clean(absPath)
+	var tail []string
+	for {
+		_, err := os.Lstat(cur)
+		if err == nil {
+			resolved, rerr := filepath.EvalSymlinks(cur)
+			if rerr != nil {
+				return "", fmt.Errorf("eval symlinks %q: %w", cur, rerr)
+			}
+			for i := len(tail) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, tail[i])
+			}
+			return resolved, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("lstat %q: %w", cur, err)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return "", fmt.Errorf("cannot resolve root for %q", absPath)
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+	}
+}
+
+// VerifyNotInsideGit checks both lexical and symlink-resolved physical ancestors of dir and refuses if any .git entry exists.
+func VerifyNotInsideGit(dir string) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	if err := checkAncestorsNoGit(abs); err != nil {
+		return err
+	}
+	phys, err := resolvePhysicalPath(abs)
+	if err != nil {
+		return err
+	}
+	return checkAncestorsNoGit(phys)
 }
 
 type boundedBuffer struct {
@@ -101,6 +144,7 @@ type ProcessSession struct {
 type ExitOutcome struct {
 	ExitCode        int
 	Signal          string
+	CleanupKilled   bool
 	PeakRSSBytes    int64
 	RSSNote         string
 	WallElapsedMs   int64
@@ -126,6 +170,8 @@ func SpawnIsolated(execPath string, args []string, maxStderr int) (*ProcessSessi
 		"LC_ALL=C",
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// Bound pipe drain after child exit so escaped descendants retaining stdout/stderr never stall Wait indefinitely.
+	cmd.WaitDelay = 500 * time.Millisecond
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -134,6 +180,7 @@ func SpawnIsolated(execPath string, args []string, maxStderr int) (*ProcessSessi
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		_ = os.RemoveAll(tmpDir)
 		return nil, err
 	}
@@ -145,6 +192,8 @@ func SpawnIsolated(execPath string, args []string, maxStderr int) (*ProcessSessi
 
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
 		_ = os.RemoveAll(tmpDir)
 		return nil, err
 	}
@@ -159,10 +208,13 @@ func SpawnIsolated(execPath string, args []string, maxStderr int) (*ProcessSessi
 }
 
 func (s *ProcessSession) Stdin() io.WriteCloser { return s.stdin }
-func (s *ProcessSession) Stdout() io.Reader     { return s.stdout }
+func (s *ProcessSession) Stdout() io.ReadCloser { return s.stdout }
 
-// KillGroup terminates the entire child process group on Unix.
+// KillGroup terminates the entire child process group on Unix and closes owned pipes.
 func (s *ProcessSession) KillGroup() {
+	if s.stdin != nil {
+		_ = s.stdin.Close()
+	}
 	if s.cmd != nil && s.cmd.Process != nil {
 		pgid := s.cmd.Process.Pid
 		_ = syscall.Kill(-pgid, syscall.SIGKILL)
@@ -171,24 +223,39 @@ func (s *ProcessSession) KillGroup() {
 
 func (s *ProcessSession) WaitAndCleanup(waitTimeout time.Duration) ExitOutcome {
 	defer func() {
+		if s.stdin != nil {
+			_ = s.stdin.Close()
+		}
+		if s.stdout != nil {
+			_ = s.stdout.Close()
+		}
 		if s.tempDir != "" {
 			_ = os.RemoveAll(s.tempDir)
 		}
 	}()
+
 	done := make(chan error, 1)
 	go func() {
 		done <- s.cmd.Wait()
 	}()
 
 	var waitErr error
+	cleanupKilled := false
 	select {
 	case waitErr = <-done:
 	case <-time.After(waitTimeout):
+		cleanupKilled = true
 		s.KillGroup()
-		waitErr = <-done
+		_ = s.stdout.Close()
+		select {
+		case waitErr = <-done:
+		case <-time.After(1500 * time.Millisecond):
+			waitErr = errors.New("wait timed out after SIGKILL")
+		}
 	}
 
 	out := ExitOutcome{
+		CleanupKilled:   cleanupKilled,
 		WallElapsedMs:   time.Since(s.startTime).Milliseconds(),
 		StderrPreview:   s.stderrBuf.buf.String(),
 		StderrTruncated: s.stderrBuf.truncated,

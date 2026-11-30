@@ -15,24 +15,24 @@
   },
   "upstream_provenance_sha256": "sha256:b6af42aa3bf84e39475f8cb3e60c2375fa94d8ac59203211b4dc6f1df4b61852",
   "vectors_file": "vectors.ndjson",
-  "vectors_sha256": "sha256:6e909f90eb549cdb8e51b4744bc4ce9226e1477baa228894c91d5e1880ff1f46",
-  "case_count": 254,
+  "vectors_sha256": "sha256:5acb35c27677f7fc3f129cd8c911e58f99d02ca14d9b87db320e5db7c92e4651",
+  "case_count": 258,
   "class_counts": {
     "NEG-DOMAIN-REPLAY": 1,
-    "NEG-KEY-LENGTH": 2,
+    "NEG-KEY-LENGTH": 3,
     "NEG-KEY-NONCANONICAL": 4,
     "NEG-KEY-SMALL-ORDER": 21,
-    "NEG-PUBKEY-DIGEST-MISMATCH": 2,
+    "NEG-PUBKEY-DIGEST-MISMATCH": 3,
     "NEG-SIG-LENGTH": 14,
     "NEG-SIG-NONCANONICAL-R": 24,
     "NEG-SIG-SCALAR-GE-L": 10,
     "NEG-SIG-SMALL-ORDER-R": 2,
     "NEG-TAMPER-BITS": 25,
-    "NEG-UNSUPPORTED-PIN": 2,
+    "NEG-UNSUPPORTED-PIN": 4,
     "NEG-WRONG-KEY": 1,
     "POS-KAT-RFC8032": 4,
     "POS-KAT-WYCHEPROOF": 138,
     "POS-TRANSCRIPT-DOMAINS": 4
   },
-  "pack_sha256": "sha256:995bb6dfd9a3dd2fc6fc51f896b097db4d4bd641ebf183ddd629064745ea2c81"
+  "pack_sha256": "sha256:7a550956c2fb97d9c91caad9deb18b414a65791a2d386ba053c1c6ae4f390b06"
 }
