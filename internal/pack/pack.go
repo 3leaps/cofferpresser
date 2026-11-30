@@ -20,6 +20,7 @@ import (
 	"github.com/3leaps/cofferpresser/internal/driver"
 	"github.com/3leaps/cofferpresser/internal/model"
 	"github.com/3leaps/cofferpresser/internal/oracle"
+	"github.com/3leaps/cofferpresser/internal/strictjson"
 )
 
 const (
@@ -84,9 +85,9 @@ func LoadAndVerifyPurposeProfile(repoRoot, purposePath, expectedSHA string) (mod
 	if expectedSHA != "" && actualSHA != expectedSHA {
 		return model.PurposeProfile{}, "", nil, fmt.Errorf("purpose-profile-mismatch: expected %s, got %s", expectedSHA, actualSHA)
 	}
-	var pp model.PurposeProfile
-	if err := json.Unmarshal(raw, &pp); err != nil {
-		return model.PurposeProfile{}, "", nil, err
+	pp, err := strictjson.DecodePurposeProfile(raw)
+	if err != nil {
+		return model.PurposeProfile{}, "", nil, fmt.Errorf("purpose-profile-mismatch: %w", err)
 	}
 	if pp.Schema != "cofferpresser/purpose-profile/v0" {
 		return model.PurposeProfile{}, "", nil, fmt.Errorf("invalid purpose profile schema: %q", pp.Schema)
@@ -1239,70 +1240,15 @@ func computePackAuthoritySHA256(m model.PackManifest) string {
 	return SHA256Prefixed(canonical)
 }
 
-func isSHA256Prefixed(s string) bool {
-	if !strings.HasPrefix(s, "sha256:") || len(s) != 71 {
-		return false
-	}
-	for i := 7; i < len(s); i++ {
-		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-			return false
-		}
-	}
-	return true
-}
-
-func decodeStrictJSON(data []byte, dst any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		return err
-	}
-	if dec.More() {
-		return fmt.Errorf("unexpected trailing JSON data")
-	}
-	return nil
-}
-
 // LoadAndVerifyPack loads MANIFEST.json and vectors.ndjson from packDir, verifies pack_sha256 and vectors_sha256,
-// enforces strict schema types and unknown-field rejection, and enforces optional caller-supplied expectedPackSHA.
+// enforces exact case-sensitive schema types, no-null, and no-unknown-fields via strictjson, and enforces optional expectedPackSHA.
 func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []model.PackVector, error) {
 	mBytes, err := os.ReadFile(filepath.Join(packDir, "MANIFEST.json"))
 	if err != nil {
 		return model.PackManifest{}, nil, err
 	}
-	rawDec := json.NewDecoder(bytes.NewReader(mBytes))
-	rawDec.UseNumber()
-	var rawM map[string]any
-	if err := rawDec.Decode(&rawM); err != nil || rawM == nil {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid MANIFEST.json: %v", err)
-	}
-	for _, sKey := range []string{"schema", "pack_id", "pack_tier", "suite", "status", "payload_fixture_scope", "purpose_profile_id", "purpose_profile_sha256", "upstream_provenance_sha256", "vectors_file", "vectors_sha256", "pack_sha256"} {
-		v, ok := rawM[sKey]
-		s, isStr := v.(string)
-		if !ok || !isStr || strings.TrimSpace(s) == "" {
-			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q must be a non-empty string", sKey)
-		}
-	}
-	for _, iKey := range []string{"seed", "case_count"} {
-		v, ok := rawM[iKey]
-		num, isNum := v.(json.Number)
-		if !ok || !isNum {
-			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q must be an integer", iKey)
-		}
-		if _, ierr := num.Int64(); ierr != nil {
-			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json field %q invalid integer: %w", iKey, ierr)
-		}
-	}
-	if _, ok := rawM["resolved_revisions"].(map[string]any); !ok {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json resolved_revisions must be an object")
-	}
-	if _, ok := rawM["class_counts"].(map[string]any); !ok {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: MANIFEST.json class_counts must be an object")
-	}
-
-	var m model.PackManifest
-	if err := decodeStrictJSON(mBytes, &m); err != nil {
+	m, err := strictjson.DecodePackManifest(mBytes)
+	if err != nil {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid MANIFEST.json: %w", err)
 	}
 	if m.Schema != "cofferpresser/pack-manifest/v0" {
@@ -1313,17 +1259,6 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 	}
 	if m.Suite != "ed25519" {
 		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: unsupported suite %q", m.Suite)
-	}
-	if !isSHA256Prefixed(m.PurposeProfileSHA256) || !isSHA256Prefixed(m.UpstreamProvenanceSHA256) || !isSHA256Prefixed(m.VectorsSHA256) || !isSHA256Prefixed(m.PackSHA256) {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed sha256 digest field in MANIFEST.json")
-	}
-	if len(m.ResolvedRevisions) == 0 {
-		return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: empty resolved_revisions in MANIFEST.json")
-	}
-	for _, rev := range m.ResolvedRevisions {
-		if !isSHA256Prefixed(rev) {
-			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: invalid revision digest %q in MANIFEST.json", rev)
-		}
 	}
 	if m.CaseCount < 1 {
 		return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: pack case_count must be >= 1, got %d", m.CaseCount)
@@ -1354,12 +1289,9 @@ func LoadAndVerifyPack(packDir, expectedPackSHA string) (model.PackManifest, []m
 		if len(line) == 0 {
 			continue
 		}
-		var v model.PackVector
-		if err := decodeStrictJSON(line, &v); err != nil {
-			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed vector JSON: %w", err)
-		}
-		if strings.TrimSpace(v.CaseID) == "" || strings.TrimSpace(v.CaseClass) == "" {
-			return model.PackManifest{}, nil, fmt.Errorf("class-invariant-violation: empty case_id or case_class")
+		v, derr := strictjson.DecodePackVector(line)
+		if derr != nil {
+			return model.PackManifest{}, nil, fmt.Errorf("pack-digest-mismatch: malformed vector JSON: %w", derr)
 		}
 		if seenCases[v.CaseID] {
 			return model.PackManifest{}, nil, fmt.Errorf("duplicate-case-id: duplicate vector case_id %q", v.CaseID)

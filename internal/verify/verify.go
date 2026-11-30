@@ -3,7 +3,6 @@ package verify
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"github.com/3leaps/cofferpresser/internal/model"
 	"github.com/3leaps/cofferpresser/internal/oracle"
 	"github.com/3leaps/cofferpresser/internal/pack"
+	"github.com/3leaps/cofferpresser/internal/strictjson"
 )
 
 type Options struct {
@@ -25,49 +25,6 @@ type Options struct {
 	RunDir                 string
 	ExpectedRunManifestSHA string
 	RequirePass            bool
-}
-
-func decodeStrictJSONVerify(data []byte, dst any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		return err
-	}
-	if dec.More() {
-		return fmt.Errorf("unexpected trailing JSON data")
-	}
-	return nil
-}
-
-func requireRawString(m map[string]any, key string) (string, bool) {
-	v, exists := m[key]
-	if !exists || v == nil {
-		return "", false
-	}
-	s, ok := v.(string)
-	return s, ok
-}
-
-func requireRawBool(m map[string]any, key string) bool {
-	v, exists := m[key]
-	if !exists || v == nil {
-		return false
-	}
-	_, ok := v.(bool)
-	return ok
-}
-
-func requireRawInt(m map[string]any, key string) bool {
-	v, exists := m[key]
-	if !exists || v == nil {
-		return false
-	}
-	num, ok := v.(json.Number)
-	if !ok {
-		return false
-	}
-	_, err := num.Int64()
-	return err == nil
 }
 
 type LoadedRun struct {
@@ -105,24 +62,9 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		originAuth = true
 	}
 
-	rawDec := json.NewDecoder(bytes.NewReader(rmBytes))
-	rawDec.UseNumber()
-	var rawRM map[string]any
-	if err := rawDec.Decode(&rawRM); err != nil || rawRM == nil {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %v", err)
-	}
-	for _, topStrKey := range []string{"schema", "run_id", "harness_version", "status", "pack_id", "pack_sha256", "purpose_profile_id", "purpose_profile_sha256", "observations_file", "observations_sha256"} {
-		if s, ok := requireRawString(rawRM, topStrKey); !ok || strings.TrimSpace(s) == "" {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: field %q must be a non-empty string", topStrKey)
-		}
-	}
-	if _, ok := rawRM["resolved_revisions"].(map[string]any); !ok {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: resolved_revisions must be an object")
-	}
-
-	var rm model.RunManifest
-	if err := decodeStrictJSONVerify(rmBytes, &rm); err != nil {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: invalid run-manifest.json: %w", err)
+	rm, err := strictjson.DecodeRunManifest(rmBytes)
+	if err != nil {
+		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: invalid run-manifest.json: %w", err)
 	}
 	if rm.Schema != "cofferpresser/run-manifest/v0" {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: invalid run manifest schema %q", rm.Schema)
@@ -136,47 +78,10 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 	if len(rm.Subjects) == 0 {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: run contains zero subjects")
 	}
-	rawBudgets, okBudgets := rawRM["budgets"].(map[string]any)
-	if !okBudgets || rawBudgets == nil {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: missing budgets object")
-	}
-	for _, intBudgetKey := range []string{"per_case_timeout_ms", "session_timeout_ms", "max_frame_bytes", "max_stderr_bytes"} {
-		if !requireRawInt(rawBudgets, intBudgetKey) {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets.%s must be a non-null integer", intBudgetKey)
-		}
-	}
-	for _, boolBudgetKey := range []string{"memory_enforced", "process_group_kill", "strict_env_allowlist"} {
-		if !requireRawBool(rawBudgets, boolBudgetKey) {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: budgets.%s must be a non-null boolean", boolBudgetKey)
-		}
-	}
 	if rm.Budgets.PerCaseTimeoutMs <= 0 || rm.Budgets.SessionTimeoutMs <= 0 ||
 		rm.Budgets.MaxFrameBytes <= 0 || rm.Budgets.MaxStderrBytes <= 0 ||
 		!rm.Budgets.ProcessGroupKill || !rm.Budgets.StrictEnvAllowlist {
 		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: run supervision budgets disabled or non-positive")
-	}
-	rawSubs, okSubs := rawRM["subjects"].([]any)
-	if !okSubs || len(rawSubs) != len(rm.Subjects) {
-		return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: malformed subjects array")
-	}
-	for idx, rawSub := range rawSubs {
-		subMap, ok := rawSub.(map[string]any)
-		if !ok || subMap == nil {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d] is not an object", idx)
-		}
-		for _, reqStrKey := range []string{"subject_id", "subject_role", "requested_mode", "selected_mode", "binary_sha256_before", "binary_sha256_after", "memory_containment"} {
-			if _, okStr := requireRawString(subMap, reqStrKey); !okStr {
-				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].%s must be a non-null string", idx, reqStrKey)
-			}
-		}
-		if !requireRawInt(subMap, "exit_code") {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].exit_code must be a non-null integer", idx)
-		}
-		for _, reqBoolKey := range []string{"timed_out", "containment_passed", "stderr_truncated"} {
-			if !requireRawBool(subMap, reqBoolKey) {
-				return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subjects[%d].%s must be a non-null boolean", idx, reqBoolKey)
-			}
-		}
 	}
 
 	// Validate unique subject IDs, closed subject_role & memory_containment enums, and internal containment consistency.
@@ -204,7 +109,7 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 			sub.ProtocolFaultCode == "" &&
 			sub.SelectedMode != "" &&
 			sub.SelectedMode == sub.RequestedMode &&
-			sub.BinarySHA256Before != "" &&
+			strictjson.IsSHA256Prefixed(sub.BinarySHA256Before) &&
 			sub.BinarySHA256Before == sub.BinarySHA256After
 		if sub.ContainmentPassed && !derivedContained {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("contradictory-run-manifest: subject %q claims containment_passed=true despite recorded fault/signal/exit/mode/digest mismatch", sub.SubjectKey)
@@ -218,9 +123,9 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		if rerr != nil {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("read roster %s: %w", opts.RosterPath, rerr)
 		}
-		var roster model.ExpectedRoster
-		if jerr := decodeStrictJSONVerify(rb, &roster); jerr != nil || roster.Schema != "cofferpresser/expected-roster/v0" || len(roster.Subjects) == 0 {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("invalid expected roster %s", opts.RosterPath)
+		roster, jerr := strictjson.DecodeExpectedRoster(rb)
+		if jerr != nil {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("invalid expected roster %s: %w", opts.RosterPath, jerr)
 		}
 		if len(roster.Subjects) != len(rm.Subjects) {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 3, fmt.Errorf("subject-roster-mismatch: expected %d subjects, run has %d", len(roster.Subjects), len(rm.Subjects))
@@ -261,9 +166,9 @@ func Verify(opts Options) (model.VerifyReport, *LoadedRun, model.PackManifest, [
 		if len(line) == 0 {
 			continue
 		}
-		var ob model.CaseObservation
-		if err := decodeStrictJSONVerify(line, &ob); err != nil {
-			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: malformed observation JSON: %w", err)
+		ob, derr := strictjson.DecodeCaseObservation(line)
+		if derr != nil {
+			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("evidence-digest-mismatch: malformed observation JSON: %w", derr)
 		}
 		if _, knownSub := knownSubjects[ob.SubjectKey]; !knownSub {
 			return model.VerifyReport{}, nil, model.PackManifest{}, nil, 5, fmt.Errorf("unknown-observation-subject: observation references undeclared subject_id %q", ob.SubjectKey)

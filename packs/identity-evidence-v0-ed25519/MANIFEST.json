@@ -15,7 +15,7 @@
   },
   "upstream_provenance_sha256": "sha256:b6af42aa3bf84e39475f8cb3e60c2375fa94d8ac59203211b4dc6f1df4b61852",
   "vectors_file": "vectors.ndjson",
-  "vectors_sha256": "sha256:6f01b68e21879c7fc0832c9eac5e1e2f58dcb5ea778d8f717a7911c23969616f",
+  "vectors_sha256": "sha256:726fa6d0fb42e7ef9609cf50735495c02d241c3365d09dab8b04e4b014a2e2cb",
   "case_count": 39,
   "class_counts": {
     "NEG-DOMAIN-REPLAY": 1,
@@ -34,5 +34,5 @@
     "POS-KAT-WYCHEPROOF": 1,
     "POS-TRANSCRIPT-DOMAINS": 4
   },
-  "pack_sha256": "sha256:f03efda4cb711dec09cbea5075a7ee89bf9dbf98bab8b785a99f3c925042b5ed"
+  "pack_sha256": "sha256:b8ae003a9257fbdf5ad1e27644137c8f8d3414c91feaa5d2ff3c3244cc2b7a28"
 }

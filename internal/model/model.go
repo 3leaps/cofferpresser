@@ -51,7 +51,7 @@ type PackVector struct {
 	PublicKeyHex        string `json:"public_key_hex"`
 	PublicKeyDigest     string `json:"public_key_digest,omitempty"`
 	TranscriptHex       string `json:"transcript_hex"`
-	SignatureHex        string `json:"signature_hex,omitempty"`
+	SignatureHex        string `json:"signature_hex"`
 	ExpectedDisposition string `json:"expected_disposition"`            // "accepted" or "rejected"
 	ExpectedRefusalCode string `json:"expected_refusal_code,omitempty"` // single exact refusal code when rejected
 	FixtureScope        string `json:"fixture_scope,omitempty"`

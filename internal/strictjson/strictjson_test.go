@@ -1,0 +1,49 @@
+package strictjson
+
+import (
+	"math"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestParseExactObjectRejectsTrailingDelimitersDuplicatesAndNulls(t *testing.T) {
+	badInputs := []struct {
+		name string
+		raw  string
+	}{
+		{"trailing-close-brace", `{"a":1}}`},
+		{"trailing-close-bracket", `{"a":1}]`},
+		{"trailing-close-brace-and-garbage", `{"a":1}}trailing`},
+		{"trailing-second-object", `{"a":1}{"b":2}`},
+		{"duplicate-key", `{"a":1,"a":2}`},
+		{"null-scalar", `{"a":null}`},
+		{"null-in-array", `{"a":["ok",null]}`},
+		{"null-in-nested-object", `{"a":{"k":null}}`},
+	}
+	for _, tc := range badInputs {
+		if _, err := ParseExactObject([]byte(tc.raw)); err == nil {
+			t.Fatalf("expected %s (%s) to be rejected, but it succeeded", tc.name, tc.raw)
+		}
+	}
+}
+
+func TestDecodePackManifestSupportsFullUint64SeedAndRejectsCaseFoldedAliases(t *testing.T) {
+	sha := "sha256:" + strings.Repeat("a", 64)
+	for _, seed := range []uint64{0, math.MaxInt64, uint64(math.MaxInt64) + 1, math.MaxUint64} {
+		doc := `{"schema":"cofferpresser/pack-manifest/v0","pack_id":"p1","pack_tier":"curated-candidate","suite":"ed25519","seed":` + strconv.FormatUint(seed, 10) + `,"status":"experimental","payload_fixture_scope":"transcript-interoperability-only","purpose_profile_id":"prof","purpose_profile_sha256":"` + sha + `","resolved_revisions":{"r1":"` + sha + `"},"upstream_provenance_sha256":"` + sha + `","vectors_file":"vectors.ndjson","vectors_sha256":"` + sha + `","case_count":1,"class_counts":{"POS":1},"pack_sha256":"` + sha + `"}`
+		pm, err := DecodePackManifest([]byte(doc))
+		if err != nil {
+			t.Fatalf("expected uint64 seed %d to succeed, got: %v", seed, err)
+		}
+		if pm.Seed != seed {
+			t.Fatalf("seed roundtrip mismatch: got %d, want %d", pm.Seed, seed)
+		}
+	}
+
+	// Case-folded extra alias "SUITE" alongside "suite" MUST be rejected.
+	aliasDoc := `{"schema":"cofferpresser/pack-manifest/v0","pack_id":"p1","pack_tier":"curated-candidate","suite":"ed25519","SUITE":"ed25519","seed":1,"status":"experimental","payload_fixture_scope":"transcript-interoperability-only","purpose_profile_id":"prof","purpose_profile_sha256":"` + sha + `","resolved_revisions":{"r1":"` + sha + `"},"upstream_provenance_sha256":"` + sha + `","vectors_file":"vectors.ndjson","vectors_sha256":"` + sha + `","case_count":1,"class_counts":{"POS":1},"pack_sha256":"` + sha + `"}`
+	if _, err := DecodePackManifest([]byte(aliasDoc)); err == nil {
+		t.Fatal("expected case-folded SUITE alias to be rejected")
+	}
+}

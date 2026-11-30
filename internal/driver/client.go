@@ -153,6 +153,8 @@ func RunSession(
 		SubjectRole:        subjectRole,
 		RequestedMode:      requestedMode,
 		BinarySHA256Before: shaBefore,
+		SelfReportedEngine: map[string]any{},
+		Capabilities:       []string{},
 		ContainmentPassed:  true,
 		MemoryContainment:  "unavailable",
 	}
@@ -261,8 +263,12 @@ func RunSession(
 				rec.DriverID = ack.DriverID
 				rec.DriverVersion = ack.DriverVer
 				rec.SelectedMode = ack.SelectedMode
-				rec.SelfReportedEngine = ack.Engine
-				rec.Capabilities = ack.Capabilities
+				if ack.Engine != nil {
+					rec.SelfReportedEngine = ack.Engine
+				}
+				if ack.Capabilities != nil {
+					rec.Capabilities = ack.Capabilities
+				}
 			}
 		}
 	}

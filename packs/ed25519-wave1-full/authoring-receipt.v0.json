@@ -1,7 +1,7 @@
 {
   "schema": "cofferpresser/authoring-receipt/v0",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:89573a12d3a4cf44235ddfc31527354d7d07808081ba329bb80db2742fdb1740",
+  "pack_sha256": "sha256:0035a04a7503011a59cc5c0492eb3077b778a43a9a6999f6b4fd05d08286b9ef",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
   "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
   "resolved_revisions": {
@@ -35,7 +35,7 @@
       "driver_id": "go-ed25519",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "go-edwards25519",
-      "binary_sha256": "sha256:3854f0fe29b8f32b12979f226afbc280cc3babf6109c5400cf41474ff0f8f039",
+      "binary_sha256": "sha256:2af54edace8943ff704c64717de908b97b0117220a3c37ba16c250d0bf62904b",
       "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
     }
   ],

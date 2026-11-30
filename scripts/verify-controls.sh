@@ -422,4 +422,38 @@ PY
 assert_exit_and_grep "CTRL-07j2-pack-null-suite-rejected" 3 "pack-digest-mismatch" \
     "$bin" validate --pack "$work/ctrl07-null-suite-pack"
 
-echo "ALL 7 NEGATIVE CONTROL GROUPS (33 SUB-ASSERTIONS) PASSED"
+# CTRL-07k1: Case-folded alias SUBJECTS / TIMED_OUT in run-manifest.json rejected (exit 5 contradictory-run-manifest)
+cp -R "$valid_run" "$work/ctrl07-case-alias-run"
+python3 - "$work/ctrl07-case-alias-run/run-manifest.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+d = json.loads(p.read_text())
+d["SUBJECTS"] = d["subjects"]
+p.write_text(json.dumps(d))
+PY
+assert_exit_and_grep "CTRL-07k1-run-case-folded-alias-rejected" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl07-case-alias-run" --require-pass
+
+# CTRL-07k2: Delimiter-prefixed trailing bytes ('}' or ']') on MANIFEST.json and run-manifest.json rejected
+cp -R "$curated_pack" "$work/ctrl07-trailing-pack"
+printf '}trailing' >> "$work/ctrl07-trailing-pack/MANIFEST.json"
+assert_exit_and_grep "CTRL-07k2a-pack-trailing-brace-rejected" 3 "pack-digest-mismatch" \
+    "$bin" validate --pack "$work/ctrl07-trailing-pack"
+
+cp -R "$valid_run" "$work/ctrl07-trailing-run"
+printf ']trailing' >> "$work/ctrl07-trailing-run/run-manifest.json"
+assert_exit_and_grep "CTRL-07k2b-run-trailing-bracket-rejected" 5 "contradictory-run-manifest" \
+    "$bin" verify --pack "$full_pack" --run "$work/ctrl07-trailing-run" --require-pass
+
+# CTRL-07k3: High uint64 seed (>= 2^63) accepted end-to-end by generate + validate
+"$bin" generate \
+    --suite ed25519 \
+    --tier curated-candidate \
+    --seed 9223372036854775808 \
+    --go-driver "$go_drv" \
+    --rust-driver "$rust_drv" \
+    --out "$work/ctrl07-uint64-pack" >/dev/null
+"$bin" validate --pack "$work/ctrl07-uint64-pack" >/dev/null
+echo "PASS [CTRL-07k3-uint64-high-seed-accepted]: seed=9223372036854775808 generate+validate exit=0"
+
+echo "ALL 7 NEGATIVE CONTROL GROUPS (37 SUB-ASSERTIONS) PASSED"
