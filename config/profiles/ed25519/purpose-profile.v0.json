@@ -1,0 +1,24 @@
+{
+  "schema": "cofferpresser/purpose-profile/v0",
+  "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
+  "status": "staging-pre-crucible-v0.2.16",
+  "staging_notice": "Staging qualification purpose profile; not a Crucible conformance claim until promoted revisions are pinned.",
+  "payload_fixture_scope": "transcript-interoperability-only",
+  "accepted_key_representations": {
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": {
+      "descriptor_path": "config/profiles/ed25519/ed25519-raw.v0.json",
+      "revision_sha256": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634"
+    }
+  },
+  "accepted_proof_suites": {
+    "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": {
+      "descriptor_path": "config/profiles/ed25519/ed25519-rfc8032-strict.v0.json",
+      "revision_sha256": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
+    }
+  },
+  "accepted_domains": [
+    "3leaps.identity-evidence.evaluator.v0",
+    "3leaps.identity-evidence.local-process-session.v0",
+    "3leaps.identity-evidence.request-proof.v0"
+  ]
+}

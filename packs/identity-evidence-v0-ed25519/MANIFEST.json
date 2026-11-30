@@ -1,0 +1,38 @@
+{
+  "schema": "cofferpresser/pack-manifest/v0",
+  "pack_id": "identity-evidence-v0-ed25519",
+  "pack_tier": "curated-candidate",
+  "suite": "ed25519",
+  "seed": 20261130,
+  "status": "staging-pre-crucible-v0.2.16",
+  "staging_notice": "Staging qualification purpose profile; not a Crucible conformance claim until promoted revisions are pinned.",
+  "payload_fixture_scope": "transcript-interoperability-only",
+  "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
+  "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
+  "resolved_revisions": {
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
+    "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
+  },
+  "upstream_provenance_sha256": "sha256:b6af42aa3bf84e39475f8cb3e60c2375fa94d8ac59203211b4dc6f1df4b61852",
+  "vectors_file": "vectors.ndjson",
+  "vectors_sha256": "sha256:726fa6d0fb42e7ef9609cf50735495c02d241c3365d09dab8b04e4b014a2e2cb",
+  "case_count": 39,
+  "class_counts": {
+    "NEG-DOMAIN-REPLAY": 1,
+    "NEG-KEY-LENGTH": 3,
+    "NEG-KEY-NONCANONICAL": 4,
+    "NEG-KEY-SMALL-ORDER": 3,
+    "NEG-PUBKEY-DIGEST-MISMATCH": 3,
+    "NEG-SIG-LENGTH": 2,
+    "NEG-SIG-NONCANONICAL-R": 2,
+    "NEG-SIG-SCALAR-GE-L": 2,
+    "NEG-SIG-SMALL-ORDER-R": 2,
+    "NEG-TAMPER-BITS": 3,
+    "NEG-UNSUPPORTED-PIN": 4,
+    "NEG-WRONG-KEY": 1,
+    "POS-KAT-RFC8032": 4,
+    "POS-KAT-WYCHEPROOF": 1,
+    "POS-TRANSCRIPT-DOMAINS": 4
+  },
+  "pack_sha256": "sha256:b8ae003a9257fbdf5ad1e27644137c8f8d3414c91feaa5d2ff3c3244cc2b7a28"
+}

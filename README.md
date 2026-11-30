@@ -2,7 +2,15 @@
 
 Cryptographic qualification, differential conformance, and fault-containment harness across signing, hashing/digests, key encodings, key custody, and gated AEAD/KDF/envelope suites.
 
-**Status: pre-0.1.0 bootstrap (experimental).** Repository metadata, licensing, and contributor guidelines are initialized; the Go coordinator, out-of-process subject drivers, offline evidence verifier, and first-wave Ed25519 qualification suite are in initial development. Releases are source-only signed tags; no prebuilt binaries are published.
+**Status: experimental (pre-0.1.0 / unreleased).** Implements Wave 1 `Ed25519` qualification: deterministic pack generation from pinned public-only `RFC 8032 §7.1`, `Project Wycheproof`, and `ZIP-215` corpora, dual-encoder RFC 8785 JCS transcript canonicalization (`3leaps/canonprims` + independent Python stdlib JCS), isolated out-of-process Rust (`ed25519-dalek` strict + default `VerifyingKey::verify` modes) and pure-Go (`crypto/ed25519` + `filippo.io/edwards25519` strict, stdlib, and `ed25519consensus` ZIP-215 modes) drivers, dual-oracle authoring receipts with explicit trusted-builder assertions, and offline evidence verification across all four outcome axes. `P-256` (`ES256`), OS/hardware key-custody suites, and gated AEAD/KDF/envelope suites are planned for later waves. Releases are source-only signed tags; no prebuilt binaries are published.
+
+## Quick Start
+
+```sh
+make check
+./bin/cofferpresser verify --pack packs/ed25519-wave1-full --roster config/profiles/ed25519/wave1-roster.v0.json --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --require-pass
+./bin/cofferpresser summarize --pack packs/ed25519-wave1-full --roster config/profiles/ed25519/wave1-roster.v0.json --run runs/wave1-ed25519-v0 --run-manifest-sha256 "$(cat runs/wave1-ed25519-v0.run-manifest-sha256)" --format markdown
+```
 
 ## Scope
 
@@ -16,6 +24,11 @@ Qualification reports preserve four distinct axes and never collapse them into a
 - **Containment:** bounded structured refusal versus process crash, hang, timeout, or memory-budget termination under malformed or hostile inputs.
 - **Migration divergence:** structured behavioral differences across specification variants and library defaults (for example strict RFC 8032 Ed25519 versus ZIP-215 verification semantics), recorded without treating any single library as the specification oracle.
 - **Telemetry:** signing, verification, hashing, and decoding latency, throughput, and peak memory observations bound to recorded binary, toolchain, acceleration, and host facts.
+
+## Evidence & Trust Boundaries
+
+- **Manifest byte pinning vs. origin authentication:** Supplying `--run-manifest-sha256` to `verify` or `summarize` pins the expected `run-manifest.json` bytes (`verification_level: "pinned-pack-and-run"`, `run_manifest_pinned: true`). Because a SHA-256 comparison identifies expected bytes without establishing producer identity, `run_origin_authenticated` remains `false` in Wave 1 until an independently verified cryptographic producer binding is evaluated.
+- **Build-ledger linkage (`trusted-builder-assertion`):** `write-build-ledger` hashes each driver executable and its pinned dependency lockfile separately, recording `build_linkage_trust: "trusted-builder-assertion"` under the declared `builder_authority` (for example `local-makefile-builder` or an audited CI build workflow). `author-receipt` checks that both oracle binaries match the build ledger and pinned lineage lockfiles, and preserves that trust-boundary notice verbatim rather than claiming independent reproducible-build verification.
 
 ## Key-Material Hygiene
 

@@ -1,0 +1,74 @@
+{
+  "schema": "cofferpresser/lineage-manifest/v0",
+  "encoders": {
+    "canonprims-go": {
+      "encoder_lineage_id": "3leaps-canonprims",
+      "kind": "builtin-canonprims",
+      "artifact_path": "go.mod",
+      "lockfile_or_pin_path": "go.sum",
+      "lockfile_sha256": "sha256:b77ceda643ff560066b088627883e4bcba16a292f65004f829a1c4fe1400cee4",
+      "dependency_pin": "github.com/3leaps/canonprims@v0.1.5",
+      "authoring_eligible": true
+    },
+    "canonprims-rust-alias": {
+      "encoder_lineage_id": "3leaps-canonprims",
+      "kind": "builtin-canonprims",
+      "artifact_path": "go.mod",
+      "lockfile_or_pin_path": "go.sum",
+      "lockfile_sha256": "sha256:b77ceda643ff560066b088627883e4bcba16a292f65004f829a1c4fe1400cee4",
+      "dependency_pin": "github.com/3leaps/canonprims@v0.1.5 (parallel Profile B tree shares lineage)",
+      "authoring_eligible": true
+    },
+    "python-stdlib-jcs": {
+      "encoder_lineage_id": "python-stdlib-jcs-ref",
+      "kind": "python-script",
+      "artifact_path": "scripts/jcs_encoder_py.py",
+      "lockfile_or_pin_path": "scripts/jcs_encoder_py.py",
+      "lockfile_sha256": "sha256:8459a38ba619f103133c4bab0f7391179303d4708a78b84d053185b9010fc13b",
+      "dependency_pin": "python3-stdlib-only",
+      "authoring_eligible": true
+    }
+  },
+  "drivers": {
+    "rust-ed25519-dalek": {
+      "engine_lineage_id": "dalek-rust",
+      "source_dir": "drivers/rust-ed25519-dalek",
+      "lockfile_path": "drivers/rust-ed25519-dalek/Cargo.lock",
+      "lockfile_sha256": "sha256:1297aba95a5130d7c3b7979df15dc88c36236338a06abb35088adb9a3618d5b8",
+      "backend_pins": [
+        "ed25519-dalek@2.2.0",
+        "curve25519-dalek@4.1.3"
+      ],
+      "cargo_features": [
+        "std",
+        "fast"
+      ],
+      "legacy_compatibility_off": true,
+      "authoring_eligible": true
+    },
+    "go-ed25519": {
+      "engine_lineage_id": "go-edwards25519",
+      "source_dir": "drivers/go-ed25519",
+      "lockfile_path": "drivers/go-ed25519/go.sum",
+      "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4",
+      "backend_pins": [
+        "stdlib:crypto/ed25519",
+        "filippo.io/edwards25519@v1.1.0",
+        "github.com/hdevalence/ed25519consensus@v0.2.0"
+      ],
+      "legacy_compatibility_off": true,
+      "authoring_eligible": true
+    },
+    "openssl-ed25519": {
+      "engine_lineage_id": "openssl-c",
+      "source_dir": "ambient-host",
+      "lockfile_path": "go.mod",
+      "lockfile_sha256": "sha256:ffa758073e6ef44123fbd4b7b02236796d5e5808d48821c1f294509ceb62da84",
+      "backend_pins": [
+        "host-libcrypto-evp-ed25519"
+      ],
+      "legacy_compatibility_off": true,
+      "authoring_eligible": false
+    }
+  }
+}

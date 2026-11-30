@@ -1,0 +1,1578 @@
+{
+  "source_repo": "https://github.com/hdevalence/ed25519consensus",
+  "source_commit": "15731de461e4d21d6a79d5b7aaf473454f9d2009",
+  "source_path": "zip215_test.go",
+  "source_sha256": "sha256:7008831b7a73cd5143e5f26d5db28a508c679e6a87f799104241c9ff44c834bd",
+  "license": "BSD-3-Clause",
+  "count": 196,
+  "vectors": [
+    {
+      "index": 0,
+      "case_id": "zip215-consensus-000",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 1,
+      "case_id": "zip215-consensus-001",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 2,
+      "case_id": "zip215-consensus-002",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 3,
+      "case_id": "zip215-consensus-003",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 4,
+      "case_id": "zip215-consensus-004",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 5,
+      "case_id": "zip215-consensus-005",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 6,
+      "case_id": "zip215-consensus-006",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 7,
+      "case_id": "zip215-consensus-007",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 8,
+      "case_id": "zip215-consensus-008",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 9,
+      "case_id": "zip215-consensus-009",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 10,
+      "case_id": "zip215-consensus-010",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 11,
+      "case_id": "zip215-consensus-011",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 12,
+      "case_id": "zip215-consensus-012",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 13,
+      "case_id": "zip215-consensus-013",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 14,
+      "case_id": "zip215-consensus-014",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 15,
+      "case_id": "zip215-consensus-015",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 16,
+      "case_id": "zip215-consensus-016",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 17,
+      "case_id": "zip215-consensus-017",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 18,
+      "case_id": "zip215-consensus-018",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 19,
+      "case_id": "zip215-consensus-019",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 20,
+      "case_id": "zip215-consensus-020",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 21,
+      "case_id": "zip215-consensus-021",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 22,
+      "case_id": "zip215-consensus-022",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 23,
+      "case_id": "zip215-consensus-023",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 24,
+      "case_id": "zip215-consensus-024",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 25,
+      "case_id": "zip215-consensus-025",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 26,
+      "case_id": "zip215-consensus-026",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 27,
+      "case_id": "zip215-consensus-027",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 28,
+      "case_id": "zip215-consensus-028",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 29,
+      "case_id": "zip215-consensus-029",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 30,
+      "case_id": "zip215-consensus-030",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 31,
+      "case_id": "zip215-consensus-031",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 32,
+      "case_id": "zip215-consensus-032",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 33,
+      "case_id": "zip215-consensus-033",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 34,
+      "case_id": "zip215-consensus-034",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 35,
+      "case_id": "zip215-consensus-035",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 36,
+      "case_id": "zip215-consensus-036",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 37,
+      "case_id": "zip215-consensus-037",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 38,
+      "case_id": "zip215-consensus-038",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 39,
+      "case_id": "zip215-consensus-039",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 40,
+      "case_id": "zip215-consensus-040",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 41,
+      "case_id": "zip215-consensus-041",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 42,
+      "case_id": "zip215-consensus-042",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 43,
+      "case_id": "zip215-consensus-043",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 44,
+      "case_id": "zip215-consensus-044",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 45,
+      "case_id": "zip215-consensus-045",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 46,
+      "case_id": "zip215-consensus-046",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 47,
+      "case_id": "zip215-consensus-047",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 48,
+      "case_id": "zip215-consensus-048",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 49,
+      "case_id": "zip215-consensus-049",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 50,
+      "case_id": "zip215-consensus-050",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 51,
+      "case_id": "zip215-consensus-051",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 52,
+      "case_id": "zip215-consensus-052",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 53,
+      "case_id": "zip215-consensus-053",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 54,
+      "case_id": "zip215-consensus-054",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 55,
+      "case_id": "zip215-consensus-055",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 56,
+      "case_id": "zip215-consensus-056",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 57,
+      "case_id": "zip215-consensus-057",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 58,
+      "case_id": "zip215-consensus-058",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 59,
+      "case_id": "zip215-consensus-059",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 60,
+      "case_id": "zip215-consensus-060",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 61,
+      "case_id": "zip215-consensus-061",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 62,
+      "case_id": "zip215-consensus-062",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 63,
+      "case_id": "zip215-consensus-063",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 64,
+      "case_id": "zip215-consensus-064",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 65,
+      "case_id": "zip215-consensus-065",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 66,
+      "case_id": "zip215-consensus-066",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 67,
+      "case_id": "zip215-consensus-067",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 68,
+      "case_id": "zip215-consensus-068",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 69,
+      "case_id": "zip215-consensus-069",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 70,
+      "case_id": "zip215-consensus-070",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 71,
+      "case_id": "zip215-consensus-071",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 72,
+      "case_id": "zip215-consensus-072",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 73,
+      "case_id": "zip215-consensus-073",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 74,
+      "case_id": "zip215-consensus-074",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 75,
+      "case_id": "zip215-consensus-075",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 76,
+      "case_id": "zip215-consensus-076",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 77,
+      "case_id": "zip215-consensus-077",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 78,
+      "case_id": "zip215-consensus-078",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 79,
+      "case_id": "zip215-consensus-079",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 80,
+      "case_id": "zip215-consensus-080",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 81,
+      "case_id": "zip215-consensus-081",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 82,
+      "case_id": "zip215-consensus-082",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 83,
+      "case_id": "zip215-consensus-083",
+      "public_key_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 84,
+      "case_id": "zip215-consensus-084",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 85,
+      "case_id": "zip215-consensus-085",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 86,
+      "case_id": "zip215-consensus-086",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 87,
+      "case_id": "zip215-consensus-087",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 88,
+      "case_id": "zip215-consensus-088",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 89,
+      "case_id": "zip215-consensus-089",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 90,
+      "case_id": "zip215-consensus-090",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 91,
+      "case_id": "zip215-consensus-091",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 92,
+      "case_id": "zip215-consensus-092",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 93,
+      "case_id": "zip215-consensus-093",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 94,
+      "case_id": "zip215-consensus-094",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 95,
+      "case_id": "zip215-consensus-095",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 96,
+      "case_id": "zip215-consensus-096",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 97,
+      "case_id": "zip215-consensus-097",
+      "public_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 98,
+      "case_id": "zip215-consensus-098",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 99,
+      "case_id": "zip215-consensus-099",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 100,
+      "case_id": "zip215-consensus-100",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 101,
+      "case_id": "zip215-consensus-101",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 102,
+      "case_id": "zip215-consensus-102",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 103,
+      "case_id": "zip215-consensus-103",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 104,
+      "case_id": "zip215-consensus-104",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 105,
+      "case_id": "zip215-consensus-105",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 106,
+      "case_id": "zip215-consensus-106",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 107,
+      "case_id": "zip215-consensus-107",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 108,
+      "case_id": "zip215-consensus-108",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 109,
+      "case_id": "zip215-consensus-109",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 110,
+      "case_id": "zip215-consensus-110",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 111,
+      "case_id": "zip215-consensus-111",
+      "public_key_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 112,
+      "case_id": "zip215-consensus-112",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 113,
+      "case_id": "zip215-consensus-113",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 114,
+      "case_id": "zip215-consensus-114",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 115,
+      "case_id": "zip215-consensus-115",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 116,
+      "case_id": "zip215-consensus-116",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 117,
+      "case_id": "zip215-consensus-117",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 118,
+      "case_id": "zip215-consensus-118",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 119,
+      "case_id": "zip215-consensus-119",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 120,
+      "case_id": "zip215-consensus-120",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 121,
+      "case_id": "zip215-consensus-121",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 122,
+      "case_id": "zip215-consensus-122",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 123,
+      "case_id": "zip215-consensus-123",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 124,
+      "case_id": "zip215-consensus-124",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 125,
+      "case_id": "zip215-consensus-125",
+      "public_key_hex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 126,
+      "case_id": "zip215-consensus-126",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 127,
+      "case_id": "zip215-consensus-127",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 128,
+      "case_id": "zip215-consensus-128",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 129,
+      "case_id": "zip215-consensus-129",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 130,
+      "case_id": "zip215-consensus-130",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 131,
+      "case_id": "zip215-consensus-131",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 132,
+      "case_id": "zip215-consensus-132",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 133,
+      "case_id": "zip215-consensus-133",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 134,
+      "case_id": "zip215-consensus-134",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 135,
+      "case_id": "zip215-consensus-135",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 136,
+      "case_id": "zip215-consensus-136",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 137,
+      "case_id": "zip215-consensus-137",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 138,
+      "case_id": "zip215-consensus-138",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 139,
+      "case_id": "zip215-consensus-139",
+      "public_key_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 140,
+      "case_id": "zip215-consensus-140",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 141,
+      "case_id": "zip215-consensus-141",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 142,
+      "case_id": "zip215-consensus-142",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 143,
+      "case_id": "zip215-consensus-143",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 144,
+      "case_id": "zip215-consensus-144",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 145,
+      "case_id": "zip215-consensus-145",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 146,
+      "case_id": "zip215-consensus-146",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 147,
+      "case_id": "zip215-consensus-147",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 148,
+      "case_id": "zip215-consensus-148",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 149,
+      "case_id": "zip215-consensus-149",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 150,
+      "case_id": "zip215-consensus-150",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 151,
+      "case_id": "zip215-consensus-151",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 152,
+      "case_id": "zip215-consensus-152",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 153,
+      "case_id": "zip215-consensus-153",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 154,
+      "case_id": "zip215-consensus-154",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 155,
+      "case_id": "zip215-consensus-155",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 156,
+      "case_id": "zip215-consensus-156",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 157,
+      "case_id": "zip215-consensus-157",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 158,
+      "case_id": "zip215-consensus-158",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 159,
+      "case_id": "zip215-consensus-159",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 160,
+      "case_id": "zip215-consensus-160",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 161,
+      "case_id": "zip215-consensus-161",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 162,
+      "case_id": "zip215-consensus-162",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 163,
+      "case_id": "zip215-consensus-163",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 164,
+      "case_id": "zip215-consensus-164",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 165,
+      "case_id": "zip215-consensus-165",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 166,
+      "case_id": "zip215-consensus-166",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 167,
+      "case_id": "zip215-consensus-167",
+      "public_key_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 168,
+      "case_id": "zip215-consensus-168",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 169,
+      "case_id": "zip215-consensus-169",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 170,
+      "case_id": "zip215-consensus-170",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 171,
+      "case_id": "zip215-consensus-171",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 172,
+      "case_id": "zip215-consensus-172",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 173,
+      "case_id": "zip215-consensus-173",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 174,
+      "case_id": "zip215-consensus-174",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 175,
+      "case_id": "zip215-consensus-175",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 176,
+      "case_id": "zip215-consensus-176",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 177,
+      "case_id": "zip215-consensus-177",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 178,
+      "case_id": "zip215-consensus-178",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 179,
+      "case_id": "zip215-consensus-179",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 180,
+      "case_id": "zip215-consensus-180",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 181,
+      "case_id": "zip215-consensus-181",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 182,
+      "case_id": "zip215-consensus-182",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 183,
+      "case_id": "zip215-consensus-183",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 184,
+      "case_id": "zip215-consensus-184",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 185,
+      "case_id": "zip215-consensus-185",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc050000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 186,
+      "case_id": "zip215-consensus-186",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 187,
+      "case_id": "zip215-consensus-187",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc850000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 188,
+      "case_id": "zip215-consensus-188",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 189,
+      "case_id": "zip215-consensus-189",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 190,
+      "case_id": "zip215-consensus-190",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "01000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 191,
+      "case_id": "zip215-consensus-191",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 192,
+      "case_id": "zip215-consensus-192",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 193,
+      "case_id": "zip215-consensus-193",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 194,
+      "case_id": "zip215-consensus-194",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    },
+    {
+      "index": 195,
+      "case_id": "zip215-consensus-195",
+      "public_key_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "message_hex": "5a63617368",
+      "signature_hex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+      "zip215_expected": "accepted"
+    }
+  ]
+}

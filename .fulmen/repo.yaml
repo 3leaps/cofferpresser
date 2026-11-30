@@ -5,4 +5,7 @@ category: cli
 env_prefix: COFFERPRESSER_
 umbrella_prefix: null
 surfaces: [cli]
-extensions: []
+extensions:
+  - id: isolated-driver-submodules
+    scope: drivers
+    reason: "Out-of-process polyglot subject drivers isolate per-engine Cargo.toml and go.mod graphs from the coordinator (R2/R4)."

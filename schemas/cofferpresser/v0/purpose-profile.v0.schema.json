@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/purpose-profile.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "purpose_profile_id",
+    "status",
+    "payload_fixture_scope",
+    "accepted_key_representations",
+    "accepted_proof_suites",
+    "accepted_domains"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/purpose-profile/v0"
+    },
+    "purpose_profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "staging-pre-crucible-v0.2.16",
+        "promoted"
+      ]
+    },
+    "staging_notice": {
+      "type": "string"
+    },
+    "payload_fixture_scope": {
+      "type": "string"
+    },
+    "accepted_key_representations": {
+      "type": "object"
+    },
+    "accepted_proof_suites": {
+      "type": "object"
+    },
+    "accepted_domains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

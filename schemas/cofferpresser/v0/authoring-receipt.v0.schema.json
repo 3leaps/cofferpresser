@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.3leaps.dev/cofferpresser/v0/authoring-receipt.v0.schema.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "pack_id",
+    "pack_sha256",
+    "purpose_profile_id",
+    "purpose_profile_sha256",
+    "resolved_revisions",
+    "lineage_manifest_sha256",
+    "build_ledger_sha256",
+    "build_linkage_trust",
+    "builder_authority",
+    "trust_boundary_notice",
+    "encoders",
+    "strict_oracles",
+    "lax_witnesses",
+    "case_count",
+    "l2_transcript_count",
+    "verified"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cofferpresser/authoring-receipt/v0"
+    },
+    "pack_id": {
+      "type": "string"
+    },
+    "pack_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "purpose_profile_id": {
+      "type": "string"
+    },
+    "purpose_profile_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "resolved_revisions": {
+      "type": "object"
+    },
+    "lineage_manifest_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "build_ledger_sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "build_linkage_trust": {
+      "type": "string",
+      "enum": [
+        "trusted-builder-assertion"
+      ]
+    },
+    "builder_authority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_boundary_notice": {
+      "type": "string",
+      "minLength": 1
+    },
+    "encoders": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "encoder_id",
+          "encoder_lineage_id",
+          "lockfile_sha256",
+          "artifact_sha256"
+        ],
+        "properties": {
+          "encoder_id": { "type": "string", "minLength": 1 },
+          "encoder_lineage_id": { "type": "string", "minLength": 1 },
+          "lockfile_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "artifact_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "strict_oracles": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "driver_id",
+          "mode",
+          "engine_lineage_id",
+          "binary_sha256",
+          "lockfile_sha256"
+        ],
+        "properties": {
+          "driver_id": { "type": "string", "minLength": 1 },
+          "mode": { "type": "string", "minLength": 1 },
+          "engine_lineage_id": { "type": "string", "minLength": 1 },
+          "binary_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+          "lockfile_sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "lax_witnesses": {
+      "type": "object",
+      "required": [
+        "stdlib_small_order_accepted_cases",
+        "non_small_order_r_small_order_a_cases",
+        "small_order_r_equation_valid_cases",
+        "dalek_default_accepted_cases",
+        "go_zip215_accepted_cases"
+      ],
+      "properties": {
+        "stdlib_small_order_accepted_cases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "non_small_order_r_small_order_a_cases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "small_order_r_equation_valid_cases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "dalek_default_accepted_cases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "go_zip215_accepted_cases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "case_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "l2_transcript_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "verified": {
+      "const": true
+    }
+  },
+  "additionalProperties": false
+}
