@@ -1,0 +1,166 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  check-linux:
+    name: Full gate and release tooling (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Go platform
+        run: |
+          set -euo pipefail
+          expected_go="go$(sed -n 's/^go //p' go.mod)"
+          test "$(go env GOVERSION)" = "$expected_go"
+          test "$(go env GOOS)" = "linux"
+          test "$(go env GOARCH)" = "amd64"
+          go version
+      - name: Install Rust driver MSRV toolchain
+        run: |
+          set -euo pipefail
+          msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' drivers/rust-ed25519-dalek/Cargo.toml)"
+          test -n "$msrv"
+          rustup toolchain install "$msrv" --profile minimal --component rustfmt --component clippy
+          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - name: Install digest-pinned CI tools
+        run: |
+          set -euo pipefail
+          dec_dir="$(mktemp -d "$RUNNER_TEMP/decernor.XXXXXX")"
+          dec_bin="$(./scripts/release-fetch-decernor.sh linux_amd64 "$dec_dir")"
+          echo "COFFERPRESSER_DECERNOR_BIN=$dec_bin" >> "$GITHUB_ENV"
+
+          gl_dir="$(mktemp -d "$RUNNER_TEMP/gitleaks.XXXXXX")"
+          gl_bin="$(./scripts/install-ci-tool.sh gitleaks linux_x64 "$gl_dir")"
+          echo "COFFERPRESSER_GITLEAKS_BIN=$gl_bin" >> "$GITHUB_ENV"
+
+          ls_bin="$(./scripts/install-limensafe.sh "$RUNNER_TEMP/limensafe")"
+          echo "COFFERPRESSER_LIMENSAFE_BIN=$ls_bin" >> "$GITHUB_ENV"
+
+          al_dir="$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")"
+          al_bin="$(./scripts/install-ci-tool.sh actionlint linux_amd64 "$al_dir")"
+          echo "ACTIONLINT_BIN=$al_bin" >> "$GITHUB_ENV"
+      - name: Lint GitHub Actions workflows
+        run: |
+          set -euo pipefail
+          "$ACTIONLINT_BIN" -color
+      - name: Run full non-mutating check gate
+        run: |
+          set -euo pipefail
+          make check
+          test -z "$(git status --porcelain)"
+      - name: Run release and surface-hygiene tooling test suites
+        run: |
+          set -euo pipefail
+          make release-tooling-test
+          test -z "$(git status --porcelain)"
+
+  check-macos:
+    name: Native build, tests, and negative controls (darwin/arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Go platform
+        run: |
+          set -euo pipefail
+          expected_go="go$(sed -n 's/^go //p' go.mod)"
+          test "$(go env GOVERSION)" = "$expected_go"
+          test "$(go env GOOS)" = "darwin"
+          test "$(go env GOARCH)" = "arm64"
+          go version
+      - name: Install Rust driver MSRV toolchain
+        run: |
+          set -euo pipefail
+          msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' drivers/rust-ed25519-dalek/Cargo.toml)"
+          test -n "$msrv"
+          rustup toolchain install "$msrv" --profile minimal --component rustfmt --component clippy
+          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - name: Install digest-pinned decernor
+        run: |
+          set -euo pipefail
+          dec_dir="$(mktemp -d "$RUNNER_TEMP/decernor.XXXXXX")"
+          dec_bin="$(./scripts/release-fetch-decernor.sh darwin_arm64 "$dec_dir")"
+          echo "COFFERPRESSER_DECERNOR_BIN=$dec_bin" >> "$GITHUB_ENV"
+      - name: Run native checks, negative controls, and anchor verification
+        run: |
+          set -euo pipefail
+          make fmt-check lint license-check license-check-test content-check check-workflows
+          make build test verify-controls release-anchors-check
+          python3 scripts/check-schemas.py --require-cli
+          test -z "$(git status --porcelain)"
+
+  check-linux-arm64:
+    name: Native build, tests, and negative controls (linux/arm64)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest-arm64-s
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+      GOTOOLCHAIN: local
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Go platform
+        run: |
+          set -euo pipefail
+          expected_go="go$(sed -n 's/^go //p' go.mod)"
+          test "$(go env GOVERSION)" = "$expected_go"
+          test "$(go env GOOS)" = "linux"
+          test "$(go env GOARCH)" = "arm64"
+          go version
+      - name: Install Rust driver MSRV toolchain
+        run: |
+          set -euo pipefail
+          msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' drivers/rust-ed25519-dalek/Cargo.toml)"
+          test -n "$msrv"
+          rustup toolchain install "$msrv" --profile minimal --component rustfmt --component clippy
+          echo "RUSTUP_TOOLCHAIN=$msrv" >> "$GITHUB_ENV"
+      - name: Run native build, tests, and negative controls
+        run: |
+          set -euo pipefail
+          make fmt-check lint license-check content-check check-workflows build test verify-controls
+          python3 scripts/check-schemas.py --require-cli
+          test -z "$(git status --porcelain)"

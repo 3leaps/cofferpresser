@@ -1,50 +1,119 @@
 #!/usr/bin/env bash
-# Unit tests for release-guard-tag-input.sh and release-guard-tag-version.sh.
+# Controls for the explicit release-tag input: the generic RELEASE_TAG alias is
+# refused from every origin, even when empty, at every tag-consuming Make target
+# and direct entrypoint, before any loader, fetch, message or tag side effect;
+# and no tag is derived from VERSION.
 set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+cd "$root"
+unset RELEASE_TAG COFFERPRESSER_RELEASE_TAG COFFERPRESSER_APPROVED_ENV_LOADER COFFERPRESSER_VERSION_FILE
+version="$(tr -d ' \t\r\n' < VERSION)"
+good="v$version"
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-expect_fail() {
-    local desc="$1"
+refused() { # refused PATTERN CMD...: CMD fails and says PATTERN
+    local pattern="$1"
     shift
-    if "$@" >/dev/null 2>&1; then
-        echo "FAIL ($desc): expected non-zero exit" >&2
+    if "$@" > "$scratch/out" 2>&1; then
+        echo "error: accepted: $*" >&2
         exit 1
     fi
+    grep -q -- "$pattern" "$scratch/out" || {
+        echo "error: refused for another reason than '$pattern': $*" >&2
+        cat "$scratch/out" >&2
+        exit 1
+    }
 }
 
-# 1. Missing COFFERPRESSER_RELEASE_TAG fails (no fallback to VERSION).
-expect_fail "missing tag" env -u COFFERPRESSER_RELEASE_TAG -u RELEASE_TAG bash "$script_dir/release-guard-tag-input.sh"
+# The guard itself.
+./scripts/release-guard-tag-input.sh > /dev/null 2>&1 && {
+    echo 'error: guard accepted a missing tag' >&2
+    exit 1
+}
+refused 'is required' env -u COFFERPRESSER_RELEASE_TAG ./scripts/release-guard-tag-input.sh
+for bad in "$version" "v$version " "v$version-rc.1" vv1.2.3 v01.2.3; do
+    refused 'must be canonical' env COFFERPRESSER_RELEASE_TAG="$bad" ./scripts/release-guard-tag-input.sh
+done
+for alias in "$good" ''; do
+    refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG="$alias" COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-guard-tag-input.sh
+done
+env COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-guard-tag-input.sh
 
-# 2. Generic RELEASE_TAG set (even empty!) fails even when COFFERPRESSER_RELEASE_TAG is valid, and fails outside git.
-tmp_outside="$(mktemp -d)"
-trap 'rm -rf "$tmp_outside"' EXIT
-(
-    cd "$tmp_outside"
-    expect_fail "empty RELEASE_TAG alias" env RELEASE_TAG="" COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-version.sh"
-    expect_fail "non-empty RELEASE_TAG alias" env RELEASE_TAG="v0.1.0" COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-input.sh"
-)
+# COFFERPRESSER_VERSION_FILE override is unconditionally refused.
+refused 'COFFERPRESSER_VERSION_FILE override is forbidden' env COFFERPRESSER_VERSION_FILE="$root/VERSION" COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-guard-tag-version.sh
+refused 'COFFERPRESSER_VERSION_FILE override is forbidden' env COFFERPRESSER_VERSION_FILE="" COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-guard-tag-version.sh
 
-# 3. Malformed semver fails.
-expect_fail "missing v prefix" env -u RELEASE_TAG COFFERPRESSER_RELEASE_TAG="0.1.0" bash "$script_dir/release-guard-tag-input.sh"
-expect_fail "leading zero" env -u RELEASE_TAG COFFERPRESSER_RELEASE_TAG="v01.1.0" bash "$script_dir/release-guard-tag-input.sh"
+# Make: command-line and environment origins, on every tag-consuming target.
+# -n proves the refusal happens while Make expands the guard, before any recipe.
+targets=(release-preflight release-guard-tag-name release-guard-tag-version release-guard-signing-tag
+    release-prepare-tag-message release-tag release-push-tag release-verify-tag
+    release-verify-published-tag release-verify-remote-tag)
+for target in "${targets[@]}"; do
+    refused 'origin: command line' make --no-print-directory -n "$target" RELEASE_TAG=v9.9.9 COFFERPRESSER_RELEASE_TAG="$good"
+    refused 'origin: environment' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" make --no-print-directory -n "$target"
+    refused 'is required' env -u COFFERPRESSER_RELEASE_TAG make --no-print-directory "$target"
+done
 
-# 4. COFFERPRESSER_VERSION_FILE environment override is explicitly rejected (even if empty).
-printf '0.1.0\n' > "$tmp_outside/fake-version"
-expect_fail "version file override rejected" env -u RELEASE_TAG COFFERPRESSER_VERSION_FILE="$tmp_outside/fake-version" COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-version.sh"
-expect_fail "empty version file override rejected" env -u RELEASE_TAG COFFERPRESSER_VERSION_FILE="" COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$script_dir/release-guard-tag-version.sh"
+# Direct entrypoints, bypassing Make.
+for script in release-preflight.sh release-verify-tag.sh release-verify-remote-tag.sh \
+    release-verify-published-tag.sh verify-pinned-tag.sh release-tag.sh release-push-tag.sh \
+    release-inspect-tag-ruleset.sh release-guard-tag-version.sh; do
+    refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" "./scripts/$script"
+done
+for mode in prepare-message local-tag remote-push; do
+    refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-tag-operator.sh "$mode"
+    refused 'is required' env -u COFFERPRESSER_RELEASE_TAG ./scripts/release-tag-operator.sh "$mode"
+done
+refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" \
+    COFFERPRESSER_TAG_MESSAGE_DIR="$scratch/$good" python3 -I -B ./scripts/release-prepare-tag-message.py
+[[ ! -e "$scratch/$good" ]] || {
+    echo 'error: a message directory was touched after a refused alias' >&2
+    exit 1
+}
 
-# 5. Isolated checkout fixture tests: pre-release 0.0.0 refused; release VERSION match accepted; mismatch refused.
-fixture_repo="$tmp_outside/fixture-repo"
-mkdir -p "$fixture_repo/scripts"
-cp "$script_dir/release-guard-tag-input.sh" "$script_dir/release-guard-tag-version.sh" "$fixture_repo/scripts/"
+# Each entrypoint refuses before it loads any other release code: run it from
+# a copy that holds only the entrypoint and the guard, so a refusal from any
+# later step fails to load instead.
+isolated="$scratch/isolated"
+mkdir -p "$isolated/scripts"
+cp scripts/release-guard-tag-input.sh "$isolated/scripts/"
+for script in release-preflight.sh release-verify-tag.sh release-verify-remote-tag.sh \
+    release-verify-published-tag.sh verify-pinned-tag.sh release-tag.sh release-push-tag.sh \
+    release-inspect-tag-ruleset.sh release-guard-tag-version.sh \
+    release-tag-operator.sh; do
+    cp "scripts/$script" "$isolated/scripts/"
+    refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" \
+        "$isolated/scripts/$script" prepare-message
+    refused 'COFFERPRESSER_RELEASE_TAG is required' env -u COFFERPRESSER_RELEASE_TAG "$isolated/scripts/$script" prepare-message
+    refused 'must be canonical' env COFFERPRESSER_RELEASE_TAG="$version" "$isolated/scripts/$script" prepare-message
+done
 
-printf '0.0.0\n' > "$fixture_repo/VERSION"
-expect_fail "pre-release 0.0.0 refused" env -u RELEASE_TAG -u COFFERPRESSER_VERSION_FILE COFFERPRESSER_RELEASE_TAG="v0.0.0" bash "$fixture_repo/scripts/release-guard-tag-version.sh"
-expect_fail "pre-release 0.0.0 rejects v0.1.0" env -u RELEASE_TAG -u COFFERPRESSER_VERSION_FILE COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$fixture_repo/scripts/release-guard-tag-version.sh"
+# The ruleset advisory inspects only the release tag it was given.
+refused 'must be COFFERPRESSER_RELEASE_TAG' env COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-inspect-tag-ruleset.sh v9.9.9
+refused 'must be COFFERPRESSER_RELEASE_TAG' env COFFERPRESSER_RELEASE_TAG="$good" ./scripts/release-inspect-tag-ruleset.sh
 
-printf '0.1.0\n' > "$fixture_repo/VERSION"
-env -u RELEASE_TAG -u COFFERPRESSER_VERSION_FILE COFFERPRESSER_RELEASE_TAG="v0.1.0" bash "$fixture_repo/scripts/release-guard-tag-version.sh" >/dev/null
-expect_fail "release VERSION mismatch refused" env -u RELEASE_TAG -u COFFERPRESSER_VERSION_FILE COFFERPRESSER_RELEASE_TAG="v0.2.0" bash "$fixture_repo/scripts/release-guard-tag-version.sh"
+# Relative invocation: from scripts/ and from outside the repository root.
+repo_name="$(basename "$root")"
+for script in release-preflight.sh release-verify-tag.sh release-verify-remote-tag.sh \
+    release-verify-published-tag.sh verify-pinned-tag.sh release-tag.sh release-push-tag.sh \
+    release-inspect-tag-ruleset.sh release-guard-tag-version.sh \
+    release-tag-operator.sh; do
+    refused 'generic RELEASE_TAG alias is forbidden' bash -c 'cd "$1/scripts" && exec env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$2" "./$3" prepare-message' _ "$root" "$good" "$script"
+    refused 'generic RELEASE_TAG alias is forbidden' bash -c 'cd "$1/.." && exec env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$2" "./$4/scripts/$3" prepare-message' _ "$root" "$good" "$script" "$repo_name"
+done
 
-echo "OK: release tag input & version guard tests passed"
+# The operator refuses an alias before its optional loader runs, and again if
+# the loader itself sets one.
+printf 'touch %q\n' "$scratch/loader-ran" > "$scratch/loader.sh"
+refused 'generic RELEASE_TAG alias is forbidden' env RELEASE_TAG= COFFERPRESSER_RELEASE_TAG="$good" \
+    COFFERPRESSER_APPROVED_ENV_LOADER="$scratch/loader.sh" ./scripts/release-tag-operator.sh prepare-message
+[[ ! -e "$scratch/loader-ran" ]] || {
+    echo 'error: the loader ran before the alias was refused' >&2
+    exit 1
+}
+printf 'export RELEASE_TAG=v9.9.9\n' > "$scratch/alias-loader.sh"
+refused 'generic RELEASE_TAG alias is forbidden' env COFFERPRESSER_RELEASE_TAG="$good" \
+    COFFERPRESSER_APPROVED_ENV_LOADER="$scratch/alias-loader.sh" ./scripts/release-tag-operator.sh prepare-message
+
+echo '[ok] release tag input: alias refused from every origin and entrypoint before side effects; no derived default'
