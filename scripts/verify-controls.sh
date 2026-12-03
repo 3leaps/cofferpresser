@@ -318,9 +318,14 @@ PY
 assert_exit_and_grep "CTRL-07e-contradictory-manifest-caught" 5 "contradictory-run-manifest" \
     "$bin" verify --pack "$full_pack" --run "$work/ctrl07-contradictory" --require-pass
 
-# CTRL-07f: Missing gitleaks binary causes check-key-hygiene.sh to fail closed (exit 1)
+# CTRL-07f: Missing decernor or gitleaks binary causes check-key-hygiene.sh to fail closed (exit 1)
+assert_exit_and_grep "CTRL-07f0-missing-decernor-fails-closed" 1 "decernor is required" \
+    env COFFERPRESSER_DECERNOR_BIN="$work/nonexistent-decernor" bash "$repo_root/scripts/check-key-hygiene.sh"
+
+printf '#!/usr/bin/env bash\nexit 0\n' > "$work/stub-decernor"
+chmod +x "$work/stub-decernor"
 assert_exit_and_grep "CTRL-07f-missing-gitleaks-fails-closed" 1 "gitleaks is required" \
-    env COFFERPRESSER_GITLEAKS_BIN="$work/nonexistent-gitleaks" bash "$repo_root/scripts/check-key-hygiene.sh"
+    env COFFERPRESSER_DECERNOR_BIN="$work/stub-decernor" COFFERPRESSER_GITLEAKS_BIN="$work/nonexistent-gitleaks" bash "$repo_root/scripts/check-key-hygiene.sh"
 
 # CTRL-07g0: Observation-only fault on migration-baseline subject with unchanged manifest containment_passed=true is rejected as contradictory-run-manifest
 cp -R "$valid_run" "$work/ctrl07-mig-obs-only"
@@ -496,4 +501,4 @@ if "ed25519consensus@v0.2.0" not in telem:
 PY
 echo "PASS [CTRL-07l-markdown-four-axes-rendered]: all 4 Markdown outcome axes and 5 subject telemetry rows verified"
 
-echo "ALL 7 NEGATIVE CONTROL GROUPS (39 SUB-ASSERTIONS) PASSED"
+echo "ALL 7 NEGATIVE CONTROL GROUPS (40 SUB-ASSERTIONS) PASSED"

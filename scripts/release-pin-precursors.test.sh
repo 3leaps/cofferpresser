@@ -94,7 +94,7 @@ elif [[ "$(uname -s)" == Darwin ]]; then
     echo 'error: zsh required for macOS release precursor test' >&2
     exit 1
 else
-    echo '[skip] zsh unavailable; bash-to-make coverage passed'
+    echo '[info] zsh unavailable on non-Darwin host; bash-to-make coverage passed'
 fi
 cmp "$pin" "$fixture/pin-copy"
 after="$(pin_times "$pin")"
