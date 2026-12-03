@@ -63,7 +63,9 @@ lint: ## Run Go vet, Rust clippy (-D warnings), dependency boundary, naming, and
 	bash scripts/check-no-bare-coffer.sh
 	bash scripts/check-version-sync.sh
 
-msrv-check: ## Run Rust driver tests at the pinned rust-version MSRV
+msrv-check: ## Run Rust driver fmt, clippy (-D warnings), and tests at the pinned rust-version MSRV
+	cd drivers/rust-ed25519-dalek && cargo +$(MSRV) fmt --check
+	cd drivers/rust-ed25519-dalek && cargo +$(MSRV) clippy --all-targets --locked -- -D warnings
 	cd drivers/rust-ed25519-dalek && cargo +$(MSRV) test --locked
 
 license-check: ## Verify verbatim LICENSE-APACHE, LICENSE-MIT, and NOTICE

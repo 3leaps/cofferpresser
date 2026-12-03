@@ -479,7 +479,7 @@ fn run_scratch_sign(flag_mode: &str) {
             "public_key_hex": hex::encode(a_bytes),
             "signature_hex": hex::encode(sig_bytes),
         });
-        println!("{}", out);
+        println!("{out}");
         return;
     }
 
@@ -528,7 +528,7 @@ fn run_scratch_sign(flag_mode: &str) {
             "public_key_hex": hex::encode(a_bytes),
             "signature_hex": hex::encode(sig_bytes),
         });
-        println!("{}", out);
+        println!("{out}");
         return;
     }
 
@@ -539,7 +539,7 @@ fn run_scratch_sign(flag_mode: &str) {
         "public_key_hex": hex::encode(vk.to_bytes()),
         "signature_hex": hex::encode(sig.to_bytes()),
     });
-    println!("{}", out);
+    println!("{out}");
 }
 
 fn main() {
