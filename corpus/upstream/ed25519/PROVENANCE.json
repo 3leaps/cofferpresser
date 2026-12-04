@@ -29,9 +29,10 @@
       "upstream_url": "https://www.rfc-editor.org/rfc/rfc8032",
       "upstream_section": "7.1",
       "local_file": "rfc8032_kat_public.json",
-      "sha256": "sha256:7e2e7e2bcb235eceebfd15a54f6ca6726cc9c7de03ed88bfa843ab77a157d9ae",
-      "bytes": 2016,
-      "spdx_license": "BSD-3-Clause"
+      "sha256": "sha256:128e2cb7ebf0848327f368eb249cd3bbaa63062d3a2617cb6360f4e77fe77803",
+      "bytes": 2218,
+      "spdx_license": "BSD-3-Clause",
+      "license_file": "LICENSE-RFC8032.txt"
     }
   ]
 }

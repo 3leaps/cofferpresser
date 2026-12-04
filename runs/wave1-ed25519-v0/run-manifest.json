@@ -5,11 +5,11 @@
   "status": "staging-pre-crucible-v0.2.16",
   "staging_notice": "Staging qualification purpose profile; not a Crucible conformance claim until promoted revisions are pinned.",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:0035a04a7503011a59cc5c0492eb3077b778a43a9a6999f6b4fd05d08286b9ef",
+  "pack_sha256": "sha256:e01ddf4df9e12aff31268d8cca03ce543ee5842ce3280cdcd27b9a796930160e",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
-  "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
+  "purpose_profile_sha256": "sha256:3428fbb0c57ca38e4706b83a32a6672ed265b270e60fbd508e49ebed67114ef8",
   "resolved_revisions": {
-    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:63d5bf1ab2d97865fe9a6e5fe4cd68d046ce00920c4e99214a103c530e0b567a",
     "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
   },
   "host": {
@@ -35,13 +35,13 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-rfc8032-strict",
       "selected_mode": "ed25519-rfc8032-strict",
-      "binary_sha256_before": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
-      "binary_sha256_after": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
+      "binary_sha256_before": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
+      "binary_sha256_after": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
       "self_reported_engine": {
         "acceleration_path": "u64-backend-fast",
-        "curve_backend": "curve25519-dalek/4.1.3",
+        "curve_backend": "curve25519-dalek/5.1.0",
         "library_name": "ed25519-dalek",
-        "library_version": "2.2.0",
+        "library_version": "3.0.0",
         "native_lineage": "dalek-rust",
         "toolchain": "rustc"
       },
@@ -53,8 +53,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 2424832,
-      "wall_elapsed_ms": 45,
+      "peak_rss_bytes": 2473984,
+      "wall_elapsed_ms": 21,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -66,8 +66,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-rfc8032-strict",
       "selected_mode": "ed25519-rfc8032-strict",
-      "binary_sha256_before": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
-      "binary_sha256_after": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
+      "binary_sha256_before": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
+      "binary_sha256_after": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -84,8 +84,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 5865472,
-      "wall_elapsed_ms": 86,
+      "peak_rss_bytes": 5931008,
+      "wall_elapsed_ms": 30,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -97,8 +97,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-go-stdlib",
       "selected_mode": "ed25519-go-stdlib",
-      "binary_sha256_before": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
-      "binary_sha256_after": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
+      "binary_sha256_before": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
+      "binary_sha256_after": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -115,8 +115,8 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 6209536,
-      "wall_elapsed_ms": 49,
+      "peak_rss_bytes": 5881856,
+      "wall_elapsed_ms": 36,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -128,13 +128,13 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-dalek-default",
       "selected_mode": "ed25519-dalek-default",
-      "binary_sha256_before": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
-      "binary_sha256_after": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
+      "binary_sha256_before": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
+      "binary_sha256_after": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
       "self_reported_engine": {
         "acceleration_path": "u64-backend-fast",
-        "curve_backend": "curve25519-dalek/4.1.3",
+        "curve_backend": "curve25519-dalek/5.1.0",
         "library_name": "ed25519-dalek",
-        "library_version": "2.2.0",
+        "library_version": "3.0.0",
         "native_lineage": "dalek-rust",
         "toolchain": "rustc"
       },
@@ -147,7 +147,7 @@
       "exit_code": 0,
       "timed_out": false,
       "peak_rss_bytes": 2490368,
-      "wall_elapsed_ms": 30,
+      "wall_elapsed_ms": 24,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
@@ -159,8 +159,8 @@
       "driver_version": "0.1.0",
       "requested_mode": "ed25519-zip215",
       "selected_mode": "ed25519-zip215",
-      "binary_sha256_before": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
-      "binary_sha256_after": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
+      "binary_sha256_before": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
+      "binary_sha256_after": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
       "self_reported_engine": {
         "acceleration_path": "pure-go-64bit",
         "curve_backend": "filippo.io/edwards25519/v1.1.0",
@@ -177,13 +177,13 @@
       ],
       "exit_code": 0,
       "timed_out": false,
-      "peak_rss_bytes": 5881856,
-      "wall_elapsed_ms": 36,
+      "peak_rss_bytes": 5931008,
+      "wall_elapsed_ms": 34,
       "stderr_truncated": false,
       "containment_passed": true,
       "memory_containment": "unavailable"
     }
   ],
   "observations_file": "observations.ndjson",
-  "observations_sha256": "sha256:3d6820070155e012ea36bac9081cd3104d5ab710d50dc248f67a0ce2b6225cb9"
+  "observations_sha256": "sha256:495a0e699a9ceac916fca7e526928ab8720538856e7d167a55c86f97b16188bf"
 }

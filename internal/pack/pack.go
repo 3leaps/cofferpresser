@@ -35,10 +35,15 @@ const (
 	ed25519BasepointHex = "5866666666666666666666666666666666666666666666666666666666666666"
 	// Ed25519 identity point I (order 1, [8]I == I).
 	ed25519IdentityHex = "0100000000000000000000000000000000000000000000000000000000000000"
-	// Non-canonical -0 encoding (y == 0 with sign bit 1).
-	ed25519NegZeroHex = "0000000000000000000000000000000000000000000000000000000000000080"
+	// Canonical order-4 torsion point (x, 0) with sign bit 1 (y == 0, x != 0, [4]P == I).
+	ed25519Order4Sign1Hex = "0000000000000000000000000000000000000000000000000000000000000080"
+	// RFC 8032 §5.1.3 non-canonical -0 encodings (x == 0 with sign bit 1: y == 1 and y == p - 1).
+	ed25519NegZeroY1Hex       = "0100000000000000000000000000000000000000000000000000000000000080"
+	ed25519NegZeroYPMinus1Hex = "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 	// Non-canonical y == p (2^255 - 19 = ed ff ... ff 7f).
 	ed25519FieldPrimeHex = "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+	// Non-canonical y == 3 + p < 2^255 (f0 ff ... ff 7f; [8]P != I so !is_weak() holds when reduced mod p).
+	ed25519NonSmallOrderY3PlusPHex = "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
 	// Off-curve y = 2 (02 00 ... 00 is not on Ed25519 curve).
 	ed25519OffCurveHex = "0200000000000000000000000000000000000000000000000000000000000000"
 	// Group order L = 2^252 + 27742317777372353535851937790883648493 in little-endian 32 bytes.
@@ -554,7 +559,7 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "proof-malformed",
 	})
 
-	// 5. NEG-KEY-NONCANONICAL: y >= p, explicit -0 (ZIP-215 accepts!), and off-curve
+	// 5. NEG-KEY-NONCANONICAL: y >= p (including non-small-order y = 3 + p < 2^255), RFC 8032 §5.1.3 -0 (x == 0, x_0 == 1), and off-curve
 	add(model.PackVector{
 		CaseID:              "neg-key-noncanonical-y-eq-p",
 		CaseClass:           "NEG-KEY-NONCANONICAL",
@@ -571,19 +576,52 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "key-malformed",
 	})
 	add(model.PackVector{
-		CaseID:              "neg-key-noncanonical-neg-zero",
+		CaseID:              "neg-key-noncanonical-y-plus-p-non-small-order",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "seeded-algebraic",
+		SourceCaseRef:       "A-y-3-plus-p-non-small-order",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519NonSmallOrderY3PlusPHex,
+		TranscriptHex:       "",
+		SignatureHex:        test1Sig,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+		Notes:               "Non-canonical y = 3 + p < 2^255 whose reduced point satisfies [8]A != I (!is_weak()); requires explicit y < p rejection at Step 3 rather than relying on small-order filtering.",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-key-noncanonical-neg-zero-y1",
 		CaseClass:           "NEG-KEY-NONCANONICAL",
 		CaseLayer:           "L1",
 		Operation:           "verify-detached",
 		SourceID:            "zip215-consensus",
-		SourceCaseRef:       "A-neg-zero-0x00x31-0x80",
+		SourceCaseRef:       "A-neg-zero-y1-sign1",
 		ProofSuiteID:        SuiteEd25519Strict,
 		KeyRepresentationID: KeyRepEd25519Raw,
-		PublicKeyHex:        ed25519NegZeroHex,
+		PublicKeyHex:        ed25519NegZeroY1Hex,
 		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
 		SignatureHex:        ed25519IdentityHex + scalarZeroHex,
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "key-malformed",
+		Notes:               "RFC 8032 §5.1.3 non-canonical -0 encoding of identity (y = 1, x = 0, x_0 = 1); accepted by go-stdlib, dalek-default, and ZIP-215.",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-key-noncanonical-neg-zero-y-p-minus-1",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "A-neg-zero-y-p-minus-1-sign1",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519NegZeroYPMinus1Hex,
+		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
+		SignatureHex:        ed25519IdentityHex + scalarZeroHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+		Notes:               "RFC 8032 §5.1.3 non-canonical -0 encoding of order-2 point (y = p - 1, x = 0, x_0 = 1); accepted by ZIP-215.",
 	})
 	add(model.PackVector{
 		CaseID:              "neg-key-off-curve",
@@ -603,7 +641,8 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 
 	// 6. NEG-KEY-SMALL-ORDER:
 	// (a) zip215-000: A=I, R=I, S=0 (accepted by go-stdlib, dalek-default, and zip215; strict -> key-malformed)
-	// (b) A=I (small-order) paired with R=B (prime-order basepoint, [8]R != I!) and S=1: [1]B = B + [k]I!
+	// (b) Canonical order-4 torsion point (x, 0) with y=0, sign=1 (0000...0080; x != 0 so canonical field encoding, rejected via [8]A == I)
+	// (c) A=I (small-order) paired with R=B (prime-order basepoint, [8]R != I!) and S=1: [1]B = B + [k]I!
 	//     Proves a small-order-R-only check CANNOT satisfy NEG-KEY-SMALL-ORDER!
 	add(model.PackVector{
 		CaseID:              "neg-key-small-order-identity-all-zero",
@@ -620,6 +659,22 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "key-malformed",
 		Notes:               "Small-order A=I with R=I, S=0; accepted by go-stdlib and ZIP-215.",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-key-small-order-4torsion-y0-sign1",
+		CaseClass:           "NEG-KEY-SMALL-ORDER",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "A-order4-y0-sign1",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519Order4Sign1Hex,
+		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
+		SignatureHex:        ed25519IdentityHex + scalarZeroHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+		Notes:               "Canonical order-4 torsion point (x, 0) with y = 0, x_0 = 1 (x != 0); rejected via [8]A == I.",
 	})
 	add(model.PackVector{
 		CaseID:              "neg-key-small-order-a-with-prime-order-r",
@@ -643,6 +698,7 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 	//     satisfying [S]B == R + [k]A! Accepted by go-stdlib, dalek-default, and zip215; rejected ONLY by explicit [8]R != I check (proof-invalid).
 	// (b) Dual-oracle mixed-order R = [r]B + T_2 over canonical non-small-order A -> accepted by zip215 ([8][S]B == [8]R + [8][k]A),
 	//     rejected at Step 6 with proof-invalid by both strict oracles ([S]B != R + [k]A).
+	// (c) Valid A (test1PK) with canonical order-4 torsion R = (x, 0) (y = 0, x_0 = 1: 0000...0080).
 	smallRPK, smallRSig, srerr := dualScratchSignMode(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, "--scratch-sign-small-r", opts.Seed, "small-r-equation-valid-01", []byte("Zcash"))
 	if srerr != nil {
 		return model.PackManifest{}, srerr
@@ -683,8 +739,24 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "proof-invalid",
 		Notes:               "Canonical non-small-order A with mixed-order R=[r]B+T_2; accepted by dalek::verify and zip215, rejected as proof-invalid by strict.",
 	})
+	add(model.PackVector{
+		CaseID:              "neg-sig-small-order-r-4torsion-y0-sign1",
+		CaseClass:           "NEG-SIG-SMALL-ORDER-R",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "seeded-structural",
+		SourceCaseRef:       "R-order4-y0-sign1",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        test1PK,
+		TranscriptHex:       "",
+		SignatureHex:        ed25519Order4Sign1Hex + scalarZeroHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "proof-invalid",
+		Notes:               "Canonical order-4 torsion R = (x, 0) with y = 0, x_0 = 1; rejected as small-order R.",
+	})
 
-	// 8. NEG-SIG-NONCANONICAL-R: valid A (test1PK) with R = y == p and R = -0 (0x00*31 || 0x80)
+	// 8. NEG-SIG-NONCANONICAL-R: y == p and RFC 8032 §5.1.3 -0 (y = 1, x_0 = 1 equation-valid + y = p - 1, x_0 = 1)
 	add(model.PackVector{
 		CaseID:              "neg-sig-noncanonical-r-y-eq-p",
 		CaseClass:           "NEG-SIG-NONCANONICAL-R",
@@ -700,20 +772,41 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "proof-invalid",
 	})
+	negZeroRPK, negZeroRSig, nzerr := dualScratchSignMode(scratchRoot, opts.GoDriverPath, opts.RustDriverPath, "--scratch-sign-neg-zero-r", opts.Seed, "neg-zero-r-equation-valid-01", []byte("Zcash"))
+	if nzerr != nil {
+		return model.PackManifest{}, nzerr
+	}
 	add(model.PackVector{
-		CaseID:              "neg-sig-noncanonical-r-neg-zero",
+		CaseID:              "neg-sig-noncanonical-r-neg-zero-y1",
+		CaseClass:           "NEG-SIG-NONCANONICAL-R",
+		CaseLayer:           "L1",
+		Operation:           "verify-detached",
+		SourceID:            "dual-oracle-neg-zero-r",
+		SourceCaseRef:       "R-neg-zero-y1-sign1-equation-valid",
+		ProofSuiteID:        SuiteEd25519Strict,
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        negZeroRPK,
+		TranscriptHex:       hex.EncodeToString([]byte("Zcash")),
+		SignatureHex:        negZeroRSig,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "proof-invalid",
+		Notes:               "Prime-order A=[s]B with RFC 8032 §5.1.3 -0 R (y = 1, x = 0, x_0 = 1) and equation-valid S=k*s mod L; accepted by ZIP-215, rejected as proof-invalid by strict.",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-sig-noncanonical-r-neg-zero-y-p-minus-1",
 		CaseClass:           "NEG-SIG-NONCANONICAL-R",
 		CaseLayer:           "L1",
 		Operation:           "verify-detached",
 		SourceID:            "seeded-structural",
-		SourceCaseRef:       "R-neg-zero-0x00x31-0x80",
+		SourceCaseRef:       "R-neg-zero-y-p-minus-1-sign1",
 		ProofSuiteID:        SuiteEd25519Strict,
 		KeyRepresentationID: KeyRepEd25519Raw,
 		PublicKeyHex:        test1PK,
 		TranscriptHex:       "",
-		SignatureHex:        ed25519NegZeroHex + scalarZeroHex,
+		SignatureHex:        ed25519NegZeroYPMinus1Hex + scalarZeroHex,
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "proof-invalid",
+		Notes:               "RFC 8032 §5.1.3 -0 R encoding of order-2 point (y = p - 1, x = 0, x_0 = 1).",
 	})
 
 	// 9. NEG-SIG-SCALAR-GE-L: S == L and S = s + L on test1
@@ -839,6 +932,43 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		ExpectedRefusalCode: "key-malformed",
 	})
 	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-noncanonical-y-plus-p-non-small-order",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "seeded-algebraic",
+		SourceCaseRef:       "decode-y-3-plus-p-non-small-order",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519NonSmallOrderY3PlusPHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+		Notes:               "Non-canonical y = 3 + p < 2^255 whose reduced point satisfies [8]A != I (!is_weak()); accepted by VerifyingKey::from_bytes and SetBytes without explicit y < p check.",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-noncanonical-neg-zero-y1",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "decode-neg-zero-y1-sign1",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519NegZeroY1Hex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-noncanonical-neg-zero-y-p-minus-1",
+		CaseClass:           "NEG-KEY-NONCANONICAL",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "decode-neg-zero-y-p-minus-1-sign1",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519NegZeroYPMinus1Hex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+	})
+	add(model.PackVector{
 		CaseID:              "neg-decode-pubkey-small-order-identity",
 		CaseClass:           "NEG-KEY-SMALL-ORDER",
 		CaseLayer:           "L1",
@@ -847,6 +977,18 @@ func Generate(opts GenerateOptions) (model.PackManifest, error) {
 		SourceCaseRef:       "decode-identity-point",
 		KeyRepresentationID: KeyRepEd25519Raw,
 		PublicKeyHex:        ed25519IdentityHex,
+		ExpectedDisposition: "rejected",
+		ExpectedRefusalCode: "key-malformed",
+	})
+	add(model.PackVector{
+		CaseID:              "neg-decode-pubkey-small-order-4torsion-y0-sign1",
+		CaseClass:           "NEG-KEY-SMALL-ORDER",
+		CaseLayer:           "L1",
+		Operation:           "decode-public-key",
+		SourceID:            "zip215-consensus",
+		SourceCaseRef:       "decode-order4-y0-sign1",
+		KeyRepresentationID: KeyRepEd25519Raw,
+		PublicKeyHex:        ed25519Order4Sign1Hex,
 		ExpectedDisposition: "rejected",
 		ExpectedRefusalCode: "key-malformed",
 	})
@@ -1631,11 +1773,12 @@ var knownSmallOrderPublicKeys = map[string]bool{
 }
 
 func isNonCanonicalFieldHex(h string) bool {
-	b, err := hex.DecodeString(h)
+	hl := strings.ToLower(h)
+	b, err := hex.DecodeString(hl)
 	if err != nil || len(b) != 32 {
 		return true
 	}
-	if h == ed25519NegZeroHex {
+	if hl == ed25519NegZeroY1Hex || hl == ed25519NegZeroYPMinus1Hex {
 		return true
 	}
 	pBytes, _ := hex.DecodeString(ed25519FieldPrimeHex)
@@ -1659,6 +1802,7 @@ func isStrictValidPublicKeyHex(h string) bool {
 }
 
 func classifyL1Negative(pkHex, sigHex string, flags []string) (string, string) {
+	pkHex = strings.ToLower(pkHex)
 	if len(pkHex) != 64 {
 		return "NEG-KEY-LENGTH", "key-malformed"
 	}

@@ -1,15 +1,15 @@
 {
   "schema": "cofferpresser/authoring-receipt/v0",
   "pack_id": "ed25519-wave1-full",
-  "pack_sha256": "sha256:0035a04a7503011a59cc5c0492eb3077b778a43a9a6999f6b4fd05d08286b9ef",
+  "pack_sha256": "sha256:e01ddf4df9e12aff31268d8cca03ce543ee5842ce3280cdcd27b9a796930160e",
   "purpose_profile_id": "urn:3leaps:cofferpresser:purpose:ed25519-wave1-staging:v0",
-  "purpose_profile_sha256": "sha256:221725b5c04ea8ee32ad73ae1b97526c3c2c75f6c451037fd3a72cb005c97ac5",
+  "purpose_profile_sha256": "sha256:3428fbb0c57ca38e4706b83a32a6672ed265b270e60fbd508e49ebed67114ef8",
   "resolved_revisions": {
-    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634",
+    "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:63d5bf1ab2d97865fe9a6e5fe4cd68d046ce00920c4e99214a103c530e0b567a",
     "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
   },
-  "lineage_manifest_sha256": "sha256:bd1dce8b93880a60fee0c199518852e9ed3319944e76f1a2f3f3723c5e013a92",
-  "build_ledger_sha256": "sha256:ace67f8c281e3dd8f76b8a45a3726824be6f150a5f5e0ea1fbbaa85ccb5a5f75",
+  "lineage_manifest_sha256": "sha256:13631bf3697268ba72086b0a17ed29b50fdca5ecc076f349864ae56c7f48617f",
+  "build_ledger_sha256": "sha256:2f1cb87bb1a8297ee507bea6d65bb6b90254ecb65f9eba775f9c4384b95c0fff",
   "build_linkage_trust": "trusted-builder-assertion",
   "builder_authority": "local-makefile-builder",
   "trust_boundary_notice": "Executable and lockfile SHA-256 digests are hashed separately; mapping a driver executable digest to reviewed source and lockfile inputs is a trusted builder assertion produced by the invoking build workflow, not an independent reproducible-build proof.",
@@ -32,24 +32,27 @@
       "driver_id": "rust-ed25519-dalek",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "dalek-rust",
-      "binary_sha256": "sha256:03770112d36bf3ecc2395cce7baedff42d28beda5bbd876df6863df41a2f5105",
-      "lockfile_sha256": "sha256:ed4d85212c57d4290afad28d1336a6edd3e0ba5ad221553bd5e8ebc2752b83ea"
+      "binary_sha256": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
+      "lockfile_sha256": "sha256:e54eb9ce69d8bf62714f9e32b893c77c4e543d6c03ebe10f03dab54f313163ca"
     },
     {
       "driver_id": "go-ed25519",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "go-edwards25519",
-      "binary_sha256": "sha256:88c211b048187e05ffb28a803f03dabda6697ed9f7ba361cc46f3e5dab4fbff8",
+      "binary_sha256": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
       "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
     }
   ],
   "lax_witnesses": {
     "stdlib_small_order_accepted_cases": [
+      "neg-decode-pubkey-small-order-4torsion-y0-sign1",
       "neg-decode-pubkey-small-order-identity",
+      "neg-key-small-order-4torsion-y0-sign1",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
       "wycheproof-tc-152",
       "wycheproof-tc-153",
+      "wycheproof-tc-154",
       "wycheproof-tc-155",
       "wycheproof-tc-156",
       "wycheproof-tc-157",
@@ -65,8 +68,13 @@
       "neg-sig-small-order-r-equation-valid"
     ],
     "dalek_default_accepted_cases": [
+      "neg-decode-pubkey-noncanonical-neg-zero-y-p-minus-1",
+      "neg-decode-pubkey-noncanonical-neg-zero-y1",
+      "neg-decode-pubkey-noncanonical-y-plus-p-non-small-order",
+      "neg-decode-pubkey-small-order-4torsion-y0-sign1",
       "neg-decode-pubkey-small-order-identity",
-      "neg-key-noncanonical-neg-zero",
+      "neg-key-noncanonical-neg-zero-y1",
+      "neg-key-small-order-4torsion-y0-sign1",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
       "neg-sig-small-order-r-equation-valid",
@@ -81,12 +89,19 @@
       "zip215-extra-000"
     ],
     "go_zip215_accepted_cases": [
+      "neg-decode-pubkey-noncanonical-neg-zero-y-p-minus-1",
+      "neg-decode-pubkey-noncanonical-neg-zero-y1",
+      "neg-decode-pubkey-noncanonical-y-plus-p-non-small-order",
+      "neg-decode-pubkey-small-order-4torsion-y0-sign1",
       "neg-decode-pubkey-small-order-identity",
-      "neg-key-noncanonical-neg-zero",
+      "neg-key-noncanonical-neg-zero-y-p-minus-1",
+      "neg-key-noncanonical-neg-zero-y1",
       "neg-key-noncanonical-y-eq-p",
+      "neg-key-small-order-4torsion-y0-sign1",
       "neg-key-small-order-a-with-prime-order-r",
       "neg-key-small-order-identity-all-zero",
       "neg-sig-mixed-order-r-zip215-accept",
+      "neg-sig-noncanonical-r-neg-zero-y1",
       "neg-sig-small-order-r-equation-valid",
       "wycheproof-tc-151",
       "wycheproof-tc-152",
@@ -111,7 +126,7 @@
       "zip215-extra-011"
     ]
   },
-  "case_count": 261,
+  "case_count": 270,
   "l2_transcript_count": 12,
   "verified": true
 }

@@ -44,6 +44,9 @@ fresh
 "$py" -I -c 'import sys;p=sys.argv[1];t=open(p).read();open(p,"w").write(t.replace("LICENSE-WYCHEPROOF.txt","REMOVED-UPSTREAM"))' "$tmp/r/NOTICE"
 refuse 'missing upstream corpus attribution in NOTICE'
 fresh
+"$py" -I -c 'import sys;p=sys.argv[1];t=open(p).read();open(p,"w").write(t.replace("LICENSE-RFC8032.txt","REMOVED-RFC8032"))' "$tmp/r/NOTICE"
+refuse 'missing RFC 8032 upstream attribution in NOTICE'
+fresh
 rm "$tmp/r/LICENSE-MIT"
 ln -s "$root/LICENSE-MIT" "$tmp/r/LICENSE-MIT" 2> /dev/null || true
 if [[ -L "$tmp/r/LICENSE-MIT" ]]; then

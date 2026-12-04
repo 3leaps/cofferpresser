@@ -7,7 +7,7 @@
   "accepted_key_representations": {
     "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": {
       "descriptor_path": "config/profiles/ed25519/ed25519-raw.v0.json",
-      "revision_sha256": "sha256:88783d3e0f2b65f1ab70af3c48ad91bd9196ff0dadd4a570c45547ae94297634"
+      "revision_sha256": "sha256:63d5bf1ab2d97865fe9a6e5fe4cd68d046ce00920c4e99214a103c530e0b567a"
     }
   },
   "accepted_proof_suites": {
