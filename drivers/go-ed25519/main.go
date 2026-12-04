@@ -181,15 +181,8 @@ func isCanonicalNonSmallOrderPoint(b []byte) (bool, string) {
 	if len(b) != 32 {
 		return false, "public key length != 32"
 	}
-	isNegZero := b[31] == 0x80
-	for i := 0; i < 31 && isNegZero; i++ {
-		if b[i] != 0 {
-			isNegZero = false
-		}
-	}
-	if isNegZero {
-		return false, "non-canonical -0 encoding"
-	}
+	// SetBytes rejects off-curve points; recompressing via pt.Bytes() rejects both y >= p
+	// and RFC 8032 §5.1.3 non-canonical -0 (x == 0 with sign bit 1: y = 1 or y = p - 1).
 	pt, err := edwards25519.NewIdentityPoint().SetBytes(b)
 	if err != nil || !bytes.Equal(pt.Bytes(), b) {
 		return false, "non-canonical or off-curve point"
@@ -352,7 +345,7 @@ func evaluateCase(mode string, req caseRequest) caseResponse {
 }
 
 func main() {
-	if len(os.Args) == 2 && (os.Args[1] == "--scratch-sign" || os.Args[1] == "--scratch-sign-mixed-r" || os.Args[1] == "--scratch-sign-small-r") {
+	if len(os.Args) == 2 && (os.Args[1] == "--scratch-sign" || os.Args[1] == "--scratch-sign-mixed-r" || os.Args[1] == "--scratch-sign-small-r" || os.Args[1] == "--scratch-sign-neg-zero-r") {
 		var in struct {
 			SeedHex    string `json:"seed_hex"`
 			MessageHex string `json:"message_hex"`
@@ -371,20 +364,22 @@ func main() {
 			fmt.Fprintln(os.Stderr, "invalid message hex")
 			os.Exit(2)
 		}
-		if os.Args[1] == "--scratch-sign-small-r" {
-			// Construct honest prime-order A = [s]B, small-order R = I (r = 0), S = SHA-512(I||A||M)*s mod L.
-			// Equation [S]B == R + [k]A holds (accepted by go-stdlib, dalek-default, and go-zip215!),
-			// so ONLY the explicit [8]R != I guard in strict mode rejects this vector.
+		if os.Args[1] == "--scratch-sign-small-r" || os.Args[1] == "--scratch-sign-neg-zero-r" {
+			// Construct honest prime-order A = [s]B and R = I (canonical 01..00 for small-r, or RFC 8032 §5.1.3 -0 01..80 for neg-zero-r),
+			// with S = SHA-512(R_bytes||A||M)*s mod L so [S]B == R + [k]A holds algebraically.
 			sScalar, err := edwards25519.NewScalar().SetUniformBytes(append(append([]byte{}, seed...), seed...))
 			if err != nil {
 				os.Exit(2)
 			}
 			A := new(edwards25519.Point).ScalarBaseMult(sScalar)
-			R := edwards25519.NewIdentityPoint()
-			kHash := sha512Sum(R.Bytes(), A.Bytes(), msg)
+			rBytes := append([]byte{}, edwards25519.NewIdentityPoint().Bytes()...)
+			if os.Args[1] == "--scratch-sign-neg-zero-r" {
+				rBytes[31] |= 0x80
+			}
+			kHash := sha512Sum(rBytes, A.Bytes(), msg)
 			kScalar, _ := edwards25519.NewScalar().SetUniformBytes(kHash[:])
 			S := new(edwards25519.Scalar).Multiply(kScalar, sScalar)
-			sig := append(append([]byte{}, R.Bytes()...), S.Bytes()...)
+			sig := append(append([]byte{}, rBytes...), S.Bytes()...)
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{
 				"public_key_hex": hex.EncodeToString(A.Bytes()),
 				"signature_hex":  hex.EncodeToString(sig),

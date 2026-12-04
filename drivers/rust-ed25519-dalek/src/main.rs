@@ -129,10 +129,7 @@ fn parse_strict_l2_envelope(msg_bytes: &[u8]) -> Option<StrictL2Envelope> {
     })
 }
 
-fn is_y_canonical_and_not_neg_zero(bytes: &[u8; 32]) -> Result<(), &'static str> {
-    if bytes[..31].iter().all(|&b| b == 0) && bytes[31] == 0x80 {
-        return Err("non-canonical -0 encoding");
-    }
+fn check_y_lt_field_prime(bytes: &[u8; 32]) -> Result<(), &'static str> {
     let mut y = *bytes;
     y[31] &= 0x7f;
     for i in (0..32).rev() {
@@ -147,9 +144,10 @@ fn is_y_canonical_and_not_neg_zero(bytes: &[u8; 32]) -> Result<(), &'static str>
 }
 
 fn check_canonical_non_small_order_point(bytes: &[u8; 32]) -> Result<(), &'static str> {
-    is_y_canonical_and_not_neg_zero(bytes)?;
+    check_y_lt_field_prime(bytes)?;
     let compressed = CompressedEdwardsY(*bytes);
     let pt = compressed.decompress().ok_or("point not on curve")?;
+    // Rejects RFC 8032 §5.1.3 non-canonical -0 (x == 0 with sign bit 1: y = 1 or y = p - 1).
     if pt.compress().to_bytes() != *bytes {
         return Err("recompressed point bytes differ from input");
     }
@@ -395,7 +393,7 @@ fn evaluate_case(mode: &str, req: CaseRequest) -> CaseResponse {
                 }
             }
             MODE_DALEK_DEFAULT => {
-                // ed25519-dalek 2.2.0 Verifier::verify computes compressed R_expected = [S]B - [k]A
+                // ed25519-dalek 3.0.0 Verifier::verify computes compressed R_expected = [S]B - [k]A
                 // and compares bytes without rejecting small-order A/R (legacy_compatibility OFF);
                 // it is NOT ZIP-215 cofactored verification.
                 if Option::<Scalar>::from(Scalar::from_canonical_bytes(s_arr)).is_none() {
@@ -452,15 +450,18 @@ fn run_scratch_sign(flag_mode: &str) {
     let mut seed = [0u8; 32];
     seed.copy_from_slice(&seed_vec);
 
-    if flag_mode == "--scratch-sign-small-r" {
+    if flag_mode == "--scratch-sign-small-r" || flag_mode == "--scratch-sign-neg-zero-r" {
         let mut s_wide = [0u8; 64];
         s_wide[..32].copy_from_slice(&seed);
         s_wide[32..].copy_from_slice(&seed);
         let s_scalar = Scalar::from_bytes_mod_order_wide(&s_wide);
         let a_pt = ED25519_BASEPOINT_POINT * s_scalar;
-        let r_pt = EdwardsPoint::identity();
         let a_bytes = a_pt.compress().to_bytes();
-        let r_bytes = r_pt.compress().to_bytes();
+        let mut r_bytes = EdwardsPoint::identity().compress().to_bytes();
+        if flag_mode == "--scratch-sign-neg-zero-r" {
+            // Non-canonical RFC 8032 §5.1.3 -0 encoding of identity (y = 1, x = 0, sign = 1).
+            r_bytes[31] |= 0x80;
+        }
 
         let mut kh = Sha512::new();
         kh.update(r_bytes);
@@ -547,7 +548,8 @@ fn main() {
     if args.len() == 2
         && (args[1] == "--scratch-sign"
             || args[1] == "--scratch-sign-mixed-r"
-            || args[1] == "--scratch-sign-small-r")
+            || args[1] == "--scratch-sign-small-r"
+            || args[1] == "--scratch-sign-neg-zero-r")
     {
         run_scratch_sign(&args[1]);
         return;
@@ -582,8 +584,8 @@ fn main() {
         selected_mode: &hello.requested_mode,
         engine: EngineInfo {
             library_name: "ed25519-dalek",
-            library_version: "2.2.0",
-            curve_backend: "curve25519-dalek/4.1.3",
+            library_version: "3.0.0",
+            curve_backend: "curve25519-dalek/5.1.0",
             native_lineage: "dalek-rust",
             acceleration_path: "u64-backend-fast",
             toolchain: "rustc",
@@ -734,5 +736,62 @@ mod tests {
         let r_l2 = evaluate_case(MODE_STRICT, l2);
         assert_eq!(r_l2.disposition, "rejected");
         assert_eq!(r_l2.refusal_code, Some("public-key-digest-mismatch"));
+    }
+
+    #[test]
+    fn order4_neg_zero_and_non_small_order_y_plus_p_encodings_discriminated() {
+        // 1. 0000...0080 (y = 0, sign = 1) is canonical order-4 torsion, rejected via is_small_order.
+        let mut order4 = [0u8; 32];
+        order4[31] = 0x80;
+        assert_eq!(
+            check_canonical_non_small_order_point(&order4),
+            Err("small-order point ([8]P == identity)")
+        );
+
+        // 2. True RFC 8032 §5.1.3 -0 encodings (y = 1, sign = 1 and y = p - 1, sign = 1) fail recompression.
+        for neg_zero_hex in [
+            "0100000000000000000000000000000000000000000000000000000000000080",
+            "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        ] {
+            let mut arr = [0u8; 32];
+            arr.copy_from_slice(&hex::decode(neg_zero_hex).unwrap());
+            assert_eq!(
+                check_canonical_non_small_order_point(&arr),
+                Err("recompressed point bytes differ from input")
+            );
+
+            let mut dreq = base_req();
+            dreq.operation = "decode-public-key".to_string();
+            dreq.proof_suite_id.clear();
+            dreq.public_key_hex = neg_zero_hex.to_string();
+            dreq.signature_hex.clear();
+            let s = evaluate_case(MODE_STRICT, dreq);
+            assert_eq!(s.disposition, "rejected");
+            assert_eq!(s.refusal_code, Some("key-malformed"));
+        }
+
+        // 3. y = 3 + p < 2^255 (f0ff...ff7f) has !is_weak() in dalek, rejected only by y < p guard.
+        let y_plus_p_hex = "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f";
+        let mut ypp = [0u8; 32];
+        ypp.copy_from_slice(&hex::decode(y_plus_p_hex).unwrap());
+        let vk = VerifyingKey::from_bytes(&ypp).expect("dalek accepts y + p < 2^255");
+        assert!(!vk.is_weak());
+
+        let mut dreq_strict = base_req();
+        dreq_strict.operation = "decode-public-key".to_string();
+        dreq_strict.proof_suite_id.clear();
+        dreq_strict.public_key_hex = y_plus_p_hex.to_string();
+        dreq_strict.signature_hex.clear();
+        let rs = evaluate_case(MODE_STRICT, dreq_strict);
+        assert_eq!(rs.disposition, "rejected");
+        assert_eq!(rs.refusal_code, Some("key-malformed"));
+
+        let mut dreq_def = base_req();
+        dreq_def.operation = "decode-public-key".to_string();
+        dreq_def.proof_suite_id.clear();
+        dreq_def.public_key_hex = y_plus_p_hex.to_string();
+        dreq_def.signature_hex.clear();
+        let rd = evaluate_case(MODE_DALEK_DEFAULT, dreq_def);
+        assert_eq!(rd.disposition, "accepted");
     }
 }

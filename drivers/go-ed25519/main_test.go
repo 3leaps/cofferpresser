@@ -104,4 +104,43 @@ func TestEvaluateCaseStrictAndMigrationModes(t *testing.T) {
 	if strictEng.LibraryName != "crypto/ed25519+filippo.io/edwards25519" || strictEng.CurveBackend != "filippo.io/edwards25519/v1.1.0" {
 		t.Fatalf("unexpected strict engine identity: %+v", strictEng)
 	}
+
+	// 6. 0000...0080 (y = 0, sign = 1) is canonical order-4 torsion, rejected via small-order check rather than -0.
+	order4Bytes, _ := hex.DecodeString("0000000000000000000000000000000000000000000000000000000000000080")
+	if ok, reason := isCanonicalNonSmallOrderPoint(order4Bytes); ok || reason != "small-order point ([8]P == identity)" {
+		t.Fatalf("expected order-4 torsion rejection reason, got ok=%v reason=%q", ok, reason)
+	}
+
+	// 7. True RFC 8032 §5.1.3 -0 encodings (y = 1, sign = 1 and y = p - 1, sign = 1) and non-small-order y = 3 + p < 2^255
+	// are rejected by strict decode-public-key, while accepted by SetBytes-based migration modes.
+	for _, nonCanonHex := range []string{
+		"0100000000000000000000000000000000000000000000000000000000000080",
+		"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+		"f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+	} {
+		rs := evaluateCase(modeStrict, caseRequest{
+			Seq:                 10,
+			CaseID:              "decode-noncanon",
+			CaseLayer:           "L1",
+			Operation:           "decode-public-key",
+			KeyRepresentationID: acceptedKeyRep,
+			PublicKeyHex:        nonCanonHex,
+		})
+		if rs.Disposition != "rejected" || rs.RefusalCode != "key-malformed" {
+			t.Fatalf("strict failed to reject %s: %+v", nonCanonHex, rs)
+		}
+		for _, mig := range []string{modeStdlib, modeZIP215} {
+			rm := evaluateCase(mig, caseRequest{
+				Seq:                 11,
+				CaseID:              "decode-noncanon-mig",
+				CaseLayer:           "L1",
+				Operation:           "decode-public-key",
+				KeyRepresentationID: acceptedKeyRep,
+				PublicKeyHex:        nonCanonHex,
+			})
+			if rm.Disposition != "accepted" {
+				t.Fatalf("migration mode %s unexpectedly rejected %s: %+v", mig, nonCanonHex, rm)
+			}
+		}
+	}
 }

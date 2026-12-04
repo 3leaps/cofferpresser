@@ -28,8 +28,10 @@ NOTICE_REQUIRED = (
     "LICENSE-APACHE",
     "https://github.com/3leaps/oss-policies",
     '"3 Leaps\u00ae" is a registered trademark of 3 Leaps, LLC, a North Carolina LLC.',
+    "corpus/upstream/ed25519/PROVENANCE.json",
     "corpus/upstream/ed25519/LICENSE-WYCHEPROOF.txt",
     "corpus/upstream/ed25519/LICENSE-ED25519CONSENSUS.txt",
+    "corpus/upstream/ed25519/LICENSE-RFC8032.txt",
 )
 
 

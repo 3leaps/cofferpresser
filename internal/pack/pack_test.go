@@ -88,3 +88,25 @@ func TestRunBoundedCommandRejectsStdoutStderrOverflowAndTimeout(t *testing.T) {
 		t.Fatalf("expected timeout rejection, got: %v", err)
 	}
 }
+
+func TestClassifyEd25519Order4NegZeroAndYPlusP(t *testing.T) {
+	// 0000...0080 (y = 0, sign = 1) is canonical order-4 torsion, NOT -0.
+	if isNonCanonicalFieldHex(ed25519Order4Sign1Hex) {
+		t.Fatalf("0000...0080 must not be classified as non-canonical field/-0")
+	}
+	cls, code := classifyL1Negative(ed25519Order4Sign1Hex, strings.Repeat("00", 64), nil)
+	if cls != "NEG-KEY-SMALL-ORDER" || code != "key-malformed" {
+		t.Fatalf("expected NEG-KEY-SMALL-ORDER/key-malformed for 0000...0080, got %s/%s", cls, code)
+	}
+
+	// True RFC 8032 §5.1.3 -0 encodings (0100...0080 and ecff...ffff) and y = 3 + p < 2^255 are NEG-KEY-NONCANONICAL.
+	for _, h := range []string{ed25519NegZeroY1Hex, ed25519NegZeroYPMinus1Hex, ed25519NonSmallOrderY3PlusPHex} {
+		if !isNonCanonicalFieldHex(h) {
+			t.Fatalf("expected %s to be classified as non-canonical", h)
+		}
+		c, rc := classifyL1Negative(h, strings.Repeat("00", 64), nil)
+		if c != "NEG-KEY-NONCANONICAL" || rc != "key-malformed" {
+			t.Fatalf("expected NEG-KEY-NONCANONICAL/key-malformed for %s, got %s/%s", h, c, rc)
+		}
+	}
+}

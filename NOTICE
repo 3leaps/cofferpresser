@@ -7,9 +7,11 @@ Apache License, Version 2.0 (see LICENSE-APACHE), at your option.
 Subject to 3 Leaps OSS policies: https://github.com/3leaps/oss-policies
 
 The upstream Ed25519 test vectors in corpus/upstream/ed25519/ include
-third-party material. Their upstream license texts are in
-corpus/upstream/ed25519/LICENSE-WYCHEPROOF.txt and
-corpus/upstream/ed25519/LICENSE-ED25519CONSENSUS.txt.
+third-party material documented in corpus/upstream/ed25519/PROVENANCE.json.
+Their upstream license texts are in
+corpus/upstream/ed25519/LICENSE-WYCHEPROOF.txt,
+corpus/upstream/ed25519/LICENSE-ED25519CONSENSUS.txt, and
+corpus/upstream/ed25519/LICENSE-RFC8032.txt.
 
 ## Project Name Notice
 

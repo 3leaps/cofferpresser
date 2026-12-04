@@ -1,7 +1,9 @@
 {
   "source": "IETF RFC 8032 Section 7.1 (Test Vectors for Ed25519)",
-  "license": "BSD-3-Clause-Clear / IETF Trust Simplified BSD License",
-  "note": "Public keys, messages, and 64-byte detached signatures only. Private seeds from RFC 8032 are intentionally excluded.",
+  "upstream_url": "https://www.rfc-editor.org/rfc/rfc8032#section-7.1",
+  "authors": "Simon Josefsson and Ilari Liusvaara",
+  "license": "BSD-3-Clause (IETF Trust Legal Provisions Section 4.c Revised BSD License; see LICENSE-RFC8032.txt)",
+  "note": "Public keys, messages, and 64-byte detached signatures transcribed from RFC 8032 Section 7.1. Private seeds from RFC 8032 are intentionally excluded.",
   "vectors": [
     {
       "case_id": "rfc8032-ed25519-test-1",
