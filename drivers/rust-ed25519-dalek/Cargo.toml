@@ -2,8 +2,11 @@
 name = "cofferpresser-driver-ed25519-dalek"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.88.0"
 publish = false
 license = "MIT OR Apache-2.0"
+
+[workspace]
 
 [[bin]]
 name = "rust-ed25519-dalek"
