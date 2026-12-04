@@ -34,7 +34,7 @@
       "engine_lineage_id": "dalek-rust",
       "source_dir": "drivers/rust-ed25519-dalek",
       "lockfile_path": "drivers/rust-ed25519-dalek/Cargo.lock",
-      "lockfile_sha256": "sha256:e54eb9ce69d8bf62714f9e32b893c77c4e543d6c03ebe10f03dab54f313163ca",
+      "lockfile_sha256": "sha256:7e92fec704d2e2623fbbf432f65d9086c6cc2e0a826f6c6551dd82c6f839bf87",
       "backend_pins": [
         "ed25519-dalek@3.0.0",
         "curve25519-dalek@5.1.0"

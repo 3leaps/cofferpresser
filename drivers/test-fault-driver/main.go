@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var driverVersion = "0.1.0"
+var driverVersion = "0.1.1"
 
 func main() {
 	faultMode := flag.String("mode", "", "fault mode: truncate-mid-json | unterminated-valid-json | oversize-frame | wrong-selected-mode | sigabrt | sigkill | sleep-hang | stdin-stall | leak-descendant-stderr | descendant-sleep | substitute-refusal | unexpected-unsupported")

@@ -8,8 +8,8 @@
     "urn:3leaps:crucible:identity-evidence:key-rep:ed25519-raw:v0": "sha256:63d5bf1ab2d97865fe9a6e5fe4cd68d046ce00920c4e99214a103c530e0b567a",
     "urn:3leaps:crucible:identity-evidence:proof-suite:ed25519-rfc8032-strict:v0": "sha256:20fd58a935a5c6bd5499dd56f2ecfb64f3146b6ef34be613243d8b24409dcf77"
   },
-  "lineage_manifest_sha256": "sha256:13631bf3697268ba72086b0a17ed29b50fdca5ecc076f349864ae56c7f48617f",
-  "build_ledger_sha256": "sha256:2f1cb87bb1a8297ee507bea6d65bb6b90254ecb65f9eba775f9c4384b95c0fff",
+  "lineage_manifest_sha256": "sha256:dc1d014e21aa17302542049e13868798cf206af3f408dfb01150cc41e6d92403",
+  "build_ledger_sha256": "sha256:ca4d53b2c7c735fbf350ab2a8530f3f14f53718253d25e5a834204161e6bbea3",
   "build_linkage_trust": "trusted-builder-assertion",
   "builder_authority": "local-makefile-builder",
   "trust_boundary_notice": "Executable and lockfile SHA-256 digests are hashed separately; mapping a driver executable digest to reviewed source and lockfile inputs is a trusted builder assertion produced by the invoking build workflow, not an independent reproducible-build proof.",
@@ -32,14 +32,14 @@
       "driver_id": "rust-ed25519-dalek",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "dalek-rust",
-      "binary_sha256": "sha256:77f1e6dd70d47165d5bd7850b74f5d8c694f6c625b22d38d3468f399db16ec7d",
-      "lockfile_sha256": "sha256:e54eb9ce69d8bf62714f9e32b893c77c4e543d6c03ebe10f03dab54f313163ca"
+      "binary_sha256": "sha256:01e3b98bf1300e67267cb0803c0fdea6e63939f1c48d819f6e4d3ec2cfe9c5c9",
+      "lockfile_sha256": "sha256:7e92fec704d2e2623fbbf432f65d9086c6cc2e0a826f6c6551dd82c6f839bf87"
     },
     {
       "driver_id": "go-ed25519",
       "mode": "ed25519-rfc8032-strict",
       "engine_lineage_id": "go-edwards25519",
-      "binary_sha256": "sha256:6e648fee555e0b1790ca572ecb2307ba8aabc8d48fce0542d8304f387938f210",
+      "binary_sha256": "sha256:38cff0c7bd0d87e509f292575fc4c66482397e26a06bf96715194f345c60e113",
       "lockfile_sha256": "sha256:ded2e82f998443b4895652409a069efb5ee05c3c76ec2d379d1f17e2ce69f3a4"
     }
   ],
